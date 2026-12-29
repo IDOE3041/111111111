@@ -20,11 +20,10 @@ public class GameRendererMixin {
 		MosaicRenderer.renderWorld();
 	}
 
-	// 손을 그리는 단계 직후, 화면 효과(불 등)를 그리기 전. 손 전용 투영이 설정된 상태.
-	// Iris가 손 그리기를 대신해도 이 지점은 지나감
+	// 손 다음에 항상 실행되는 화면 효과(불 등) 직전. 손 전용 투영이 설정된 상태.
+	// Iris가 손 그리기 호출을 건너뛰어도 이 지점은 지나감
 	@Inject(method = "render3dHud", at = @At(value = "INVOKE",
-			target = "Lnet/minecraft/client/renderer/GameRenderer;renderItemInHand(Lnet/minecraft/client/renderer/state/level/CameraRenderState;Lnet/minecraft/client/renderer/state/level/PlayerRenderState;Lcom/mojang/renderpearl/api/textures/GpuTextureView;)V",
-			shift = At.Shift.AFTER))
+			target = "Lnet/minecraft/client/renderer/ScreenEffectRenderer;submit(FLnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/PlayerRenderState;Lnet/minecraft/client/renderer/state/level/CameraRenderState;Z)V"))
 	private void entityMosaic$hand(CameraRenderState camera, PlayerRenderState player, OptionsRenderState options, boolean flag, CallbackInfo ci) {
 		MosaicRenderer.renderHand((GameRenderer) (Object) this, camera, player);
 	}
