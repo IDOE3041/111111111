@@ -135,7 +135,7 @@ public final class MosaicRenderer {
 
 			// 1) 불투명한 블록을 먼저 그려 벽에 가려지는 부분을 걸러냄 (물, 유리는 가리지 않음)
 			try (RenderPass pass = encoder.createRenderPass(() -> "entity_mosaic terrain",
-					mask.getColorTextureView(), Optional.of(new Vector4f()),
+					mask.getColorTextureView(), Optional.of(new Vector4f(0, 0, 0, 0)),
 					mask.getDepthTextureView(), OptionalDouble.of(RenderSystem.DEFAULT_DEPTH_CLEAR_VALUE))) {
 				RenderSystem.bindDefaultUniforms(pass);
 
@@ -147,7 +147,7 @@ public final class MosaicRenderer {
 			}
 
 			// 2) 색만 지우고 대상을 그림
-			encoder.clearColorTexture(mask.getColorTexture(), new Vector4f());
+			encoder.clearColorTexture(mask.getColorTexture(), new Vector4f(0, 0, 0, 0));
 
 			try (RenderPass pass = encoder.createRenderPass(() -> "entity_mosaic mask",
 					mask.getColorTextureView(), Optional.empty(),
@@ -164,14 +164,14 @@ public final class MosaicRenderer {
 	}
 
 	/** 손을 그린 직후에 호출됩니다. */
-	public static void renderHand(RenderTarget handTarget) {
+	public static void renderHand(GpuTextureView handDepth) {
 		if (!Config.enabled || !Config.hand) {
 			return;
 		}
 
 		RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
 		resize(main);
-		composite(main, handPipeline, handTarget.getDepthTextureView(), null);
+		composite(main, handPipeline, handDepth, null);
 	}
 
 	private static void resize(RenderTarget main) {
