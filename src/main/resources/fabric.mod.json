@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "entity_mosaic",
+  "version": "${version}",
+  "name": "Entity Mosaic",
+  "description": "엔티티와 블록 엔티티에 모자이크를 씌웁니다. N 키로 켜고 끕니다.",
+  "environment": "client",
+  "entrypoints": {
+    "client": [
+      "com.idoe.mosaic.MosaicMod"
+    ]
+  },
+  "mixins": [
+    "entity_mosaic.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.19",
+    "minecraft": "~26.3",
+    "java": ">=25",
+    "fabric-api": "*"
+  }
+}
