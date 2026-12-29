@@ -147,8 +147,10 @@ public final class MosaicRenderer {
 			}
 
 			// 2) 색만 지우고 대상을 그림
+			encoder.clearColorTexture(mask.getColorTexture(), new Vector4f());
+
 			try (RenderPass pass = encoder.createRenderPass(() -> "entity_mosaic mask",
-					mask.getColorTextureView(), Optional.of(new Vector4f()),
+					mask.getColorTextureView(), Optional.empty(),
 					mask.getDepthTextureView(), OptionalDouble.empty())) {
 				RenderSystem.bindDefaultUniforms(pass);
 				FeatureRenderDispatcher.renderAllFeatures(pass, frame);
