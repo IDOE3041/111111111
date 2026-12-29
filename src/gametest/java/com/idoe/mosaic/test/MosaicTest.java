@@ -1,8 +1,12 @@
 package com.idoe.mosaic.test;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+
 import com.idoe.mosaic.Config;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 
@@ -25,25 +29,45 @@ public class MosaicTest implements FabricClientGameTest {
 			world.getServer().runCommand("/summon minecraft:sheep -5 100 6 {NoAI:1b}");
 			world.getServer().runCommand("/summon minecraft:cow 3 100 7 {NoAI:1b}");
 			world.getServer().runCommand("/item replace entity @a weapon.mainhand with minecraft:diamond_sword");
+			// 벽 바로 뒤의 플레이어 모양
+			world.getServer().runCommand("/summon minecraft:mannequin 4 100 7");
 			world.getConnection().waitForChunksRender();
 			context.waitTicks(40);
 			world.getServer().runCommand("/particle minecraft:flame -1 102 4 0.3 0.3 0.3 0 40 force");
 			context.waitTicks(3);
-			context.takeScreenshot("on");
-			context.runOnClient(_ -> Config.hand = false);
-			context.waitTicks(1);
-			context.takeScreenshot("world-only");
-			context.runOnClient(_ -> {
-				Config.hand = true;
-				Config.entities = false;
-				Config.blockEntities = false;
-				Config.particles = false;
-			});
-			context.waitTicks(1);
-			context.takeScreenshot("hand-only");
+			context.takeScreenshot("sodium-on");
+			context.runOnClient(_ -> enableShaders());
+			context.waitTicks(60);
+			world.getConnection().waitForChunksRender();
+			world.getServer().runCommand("/particle minecraft:flame -1 102 4 0.3 0.3 0.3 0 40 force");
+			context.waitTicks(3);
+			context.takeScreenshot("iris-on");
+			context.runOnClient(_ -> Config.enabled = false);
+			context.waitTicks(3);
+			context.takeScreenshot("iris-off");
 			context.runOnClient(_ -> Config.enabled = false);
 			context.waitTicks(5);
 			context.takeScreenshot("off");
+		}
+	}
+
+	/** 아무 효과 없는 셰이더팩을 만들어 Iris에서 켭니다. */
+	private static void enableShaders() {
+		try {
+			Path dir = FabricLoader.getInstance().getGameDir().resolve("shaderpacks/plain/shaders");
+			Files.createDirectories(dir);
+			Files.writeString(dir.resolve("final.vsh"), "#version 120\nvarying vec2 uv;\nvoid main() { gl_Position = ftransform(); uv = gl_MultiTexCoord0.xy; }\n");
+			Files.writeString(dir.resolve("final.fsh"), "#version 120\nuniform sampler2D colortex0;\nvarying vec2 uv;\nvoid main() { gl_FragColor = texture2D(colortex0, uv); }\n");
+
+			Class<?> iris = Class.forName("net.irisshaders.iris.Iris");
+			Object config = iris.getMethod("getIrisConfig").invoke(null);
+			config.getClass().getMethod("setShaderPackName", String.class).invoke(config, "plain");
+			Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+			Object apiConfig = api.getMethod("getConfig").invoke(api.getMethod("getInstance").invoke(null));
+			Class.forName("net.irisshaders.iris.api.v0.IrisApiConfig")
+					.getMethod("setShadersEnabledAndApply", boolean.class).invoke(apiConfig, true);
+		} catch (Exception e) {
+			throw new RuntimeException(e);
 		}
 	}
 }
