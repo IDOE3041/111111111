@@ -35,11 +35,13 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.SubmitNodeCollection;
 import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.client.renderer.state.level.PlayerRenderState;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
@@ -110,7 +112,23 @@ public final class MosaicRenderer {
 				double half = e.boundingBoxWidth / 2.0;
 				return visibility(mc, camera, new AABB(e.x - half, e.y, e.z - half,
 						e.x + half, e.y + e.boundingBoxHeight, e.z + half), null);
-			}, storage -> accessor.entityMosaic$submitEntities(poseStack, state, storage));
+			}, storage -> {
+				// 이름표는 모자이크하지 않도록 잠시 비움
+				List<Component> names = new ArrayList<>();
+
+				for (EntityRenderState e : state.entityRenderStates) {
+					names.add(e.nameTag);
+					e.nameTag = null;
+				}
+
+				try {
+					accessor.entityMosaic$submitEntities(poseStack, state, storage);
+				} finally {
+					for (int i = 0; i < names.size(); i++) {
+						state.entityRenderStates.get(i).nameTag = names.get(i);
+					}
+				}
+			});
 		}
 
 		if (Config.blockEntities) {
@@ -256,7 +274,6 @@ public final class MosaicRenderer {
 		for (SubmitNodeCollection collection : submits.getSubmitsPerOrder().values()) {
 			collection.shadows.clear();
 			collection.nameTags.clear();
-			collection.seeThrough.clear();
 			collection.shapeOutlines.clear();
 			collection.outline.clear();
 		}
