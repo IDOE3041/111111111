@@ -9,6 +9,7 @@ uniform sampler2D MaskSampler;
 
 layout(std140) uniform MosaicConfig {
     vec4 Screen; // 너비, 높이, 칸 크기, 초기화 깊이값
+    vec4 Debug;
 };
 
 layout(location = 0) in vec2 texCoord;
@@ -31,6 +32,14 @@ float nearness(vec2 uv) {
 }
 
 void main() {
+#ifndef HAND
+    if (Debug.x > 0.5 && Debug.x < 1.5) { fragColor = vec4(texture(MaskSampler, texCoord).rgb, 1.0); return; }
+    if (Debug.x > 1.5 && Debug.x < 2.5) { fragColor = vec4(vec3(texture(MaskSampler, texCoord).a), 1.0); return; }
+    if (Debug.x > 2.5) { discard; }
+#else
+    if (Debug.x > 2.5) { float d = texture(DepthSampler, texCoord).r; fragColor = vec4(d * 5.0, abs(d - Screen.w) > 0.0000001 ? 1.0 : 0.0, Screen.w, 1.0); return; }
+    if (Debug.x > 0.5) { discard; }
+#endif
     float size = Screen.z;
     vec2 cell = floor(texCoord * Screen.xy / size) * size;
 

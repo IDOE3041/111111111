@@ -193,12 +193,13 @@ public final class MosaicRenderer {
 	private static void composite(RenderTarget main, RenderPipeline pipeline, GpuTextureView depth, GpuTextureView maskColor) {
 		if (uniforms == null) {
 			uniforms = RenderSystem.getDevice().createBuffer(() -> "entity_mosaic uniforms",
-					GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, 16);
+					GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, 32);
 		}
 
-		ByteBuffer data = ByteBuffer.allocateDirect(16).order(ByteOrder.nativeOrder());
+		ByteBuffer data = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder());
 		data.putFloat(main.width).putFloat(main.height).putFloat(Config.size)
 				.putFloat((float) RenderSystem.DEFAULT_DEPTH_CLEAR_VALUE);
+		data.putFloat(Float.parseFloat(System.getProperty("mosaicDebug", "0"))).putFloat(0).putFloat(0).putFloat(0);
 		data.flip();
 
 		scene.copyColorFrom(main);
