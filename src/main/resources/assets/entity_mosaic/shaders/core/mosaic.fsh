@@ -2,10 +2,9 @@
 #extension GL_ARB_separate_shader_objects : require
 
 uniform sampler2D SceneSampler;
-uniform sampler2D DepthSampler;
-#ifndef HAND
 uniform sampler2D MaskSampler;
-#endif
+uniform sampler2D DepthSampler;     // 대상의 깊이
+uniform sampler2D MainDepthSampler; // 화면 전체의 깊이
 
 layout(std140) uniform MosaicConfig {
     vec4 Screen; // 너비, 높이, 칸 크기, 초기화 깊이값
@@ -15,19 +14,22 @@ layout(location = 0) in vec2 texCoord;
 
 layout(location = 0) out vec4 fragColor;
 
-bool isTarget(vec2 uv) {
-#ifdef HAND
-    // 손 깊이 버퍼에는 손과 든 아이템만 그려짐
-    return abs(texture(DepthSampler, uv).r - Screen.w) > 0.0000001;
+// 값이 클수록 카메라에 가깝게 변환
+float nearness(float d) {
+    return Screen.w < 0.5 ? d : 1.0 - d;
+}
+
+// 다른 것에 가려졌는지
+bool hidden(vec2 uv, float target) {
+#ifdef OCCLUDE
+    return nearness(texture(MainDepthSampler, uv).r) > target * 1.01 + 0.000001;
 #else
-    return texture(MaskSampler, uv).a > 0.05;
+    return false;
 #endif
 }
 
-// 값이 클수록 카메라에 가깝게 변환
-float nearness(vec2 uv) {
-    float d = texture(DepthSampler, uv).r;
-    return Screen.w < 0.5 ? d : 1.0 - d;
+bool isTarget(vec2 uv) {
+    return texture(MaskSampler, uv).a > 0.05 && !hidden(uv, nearness(texture(DepthSampler, uv).r));
 }
 
 void main() {
@@ -44,7 +46,7 @@ void main() {
             if (isTarget(p)) {
                 sum += texture(SceneSampler, p).rgb;
                 count += 1.0;
-                farthest = min(farthest, nearness(p));
+                farthest = min(farthest, nearness(texture(DepthSampler, p).r));
             }
         }
     }
@@ -53,12 +55,10 @@ void main() {
     if (count == 0.0 && !target) {
         discard;
     }
-#ifndef HAND
     // 대상보다 앞에 있는 벽은 덮지 않음
-    if (!target && nearness(texCoord) > farthest * 1.02) {
+    if (!target && hidden(texCoord, farthest)) {
         discard;
     }
-#endif
     vec2 center = min(cell + size * 0.5, Screen.xy - 0.5) / Screen.xy;
     vec3 color = isTarget(center) || count == 0.0 ? texture(SceneSampler, center).rgb : sum / count;
     fragColor = vec4(color, 1.0);

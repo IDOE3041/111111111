@@ -11,7 +11,6 @@ import net.minecraft.resources.Identifier;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 
 public class MosaicMod implements ClientModInitializer {
 	public static final String ID = "entity_mosaic";
@@ -21,7 +20,6 @@ public class MosaicMod implements ClientModInitializer {
 	public void onInitializeClient() {
 		Config.load();
 		MosaicRenderer.init();
-		LevelRenderEvents.END_MAIN.register(context -> MosaicRenderer.setTerrain(context.sectionsToRender()));
 
 		KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(ID, "main"));
 		KeyMapping toggle = KeyMappingHelper.registerKeyMapping(
