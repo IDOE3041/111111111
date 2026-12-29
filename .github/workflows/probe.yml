@@ -8,6 +8,4 @@ jobs:
       - uses: actions/setup-java@v5
         with: { java-version: '25', distribution: 'microsoft' }
       - run: ./gradlew build -q
-      - run: bash probe.sh > api.txt 2>&1 || true
-      - uses: actions/upload-artifact@v7
-        with: { name: api, path: api.txt, retention-days: 1 }
+      - run: bash probe.sh 2>&1 || true
