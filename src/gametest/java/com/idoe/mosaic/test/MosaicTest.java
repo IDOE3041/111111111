@@ -30,12 +30,17 @@ public class MosaicTest implements FabricClientGameTest {
 			world.getServer().runCommand("/particle minecraft:flame -1 102 4 0.3 0.3 0.3 0 40 force");
 			context.waitTicks(3);
 			context.takeScreenshot("on");
-			for (String mode : new String[] {"1", "2", "3"}) {
-				context.runOnClient(_ -> System.setProperty("mosaicDebug", mode));
-				context.waitTicks(1);
-				context.takeScreenshot("debug" + mode);
-			}
-			context.runOnClient(_ -> System.clearProperty("mosaicDebug"));
+			context.runOnClient(_ -> Config.hand = false);
+			context.waitTicks(1);
+			context.takeScreenshot("world-only");
+			context.runOnClient(_ -> {
+				Config.hand = true;
+				Config.entities = false;
+				Config.blockEntities = false;
+				Config.particles = false;
+			});
+			context.waitTicks(1);
+			context.takeScreenshot("hand-only");
 			context.runOnClient(_ -> Config.enabled = false);
 			context.waitTicks(5);
 			context.takeScreenshot("off");
