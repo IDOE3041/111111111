@@ -2,14 +2,14 @@ package com.idoe.mosaic;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
 import java.util.Optional;
+import java.util.OptionalDouble;
 
+import com.idoe.mosaic.mixin.LevelRendererAccessor;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.commands.RenderPass;
@@ -19,212 +19,202 @@ import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.textures.FilterMode;
-import org.joml.Matrix4f;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import org.joml.Matrix4fStack;
 import org.joml.Vector4f;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
-import net.minecraft.client.renderer.entity.state.EntityRenderState;
-import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.SubmitNodeCollection;
+import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayerGroup;
+import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
+import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
-import net.minecraft.core.BlockPos;
+import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
-import net.minecraft.world.phys.Vec3;
 
-/** 대상의 상자를 화면에 투영해, 그 영역을 모자이크로 다시 그립니다. */
+/** 대상만 별도 화면에 한 번 더 그려 모양을 얻고, 그 모양대로 모자이크합니다. */
 public final class MosaicRenderer {
-	private static final int MAX_RECTS = 128;
-	private static final float NEAR_W = 0.05f;
-
-	private static RenderPipeline pipeline;
+	private static RenderPipeline worldPipeline;
+	private static RenderPipeline handPipeline;
 	private static GpuBuffer uniforms;
-	private static TextureTarget copy;
+	private static TextureTarget scene;
+	private static TextureTarget mask;
 
-	private static final List<AABB> boxes = new ArrayList<>();
-	private static final Matrix4f projection = new Matrix4f();
+	private static final SubmitNodeStorage maskSubmits = new SubmitNodeStorage();
+	private static boolean submitted;
+	private static ChunkSectionsToRender terrain;
 
 	static void init() {
-		pipeline = RenderPipelines.register(RenderPipeline.builder()
-				.withLocation(Identifier.fromNamespaceAndPath(MosaicMod.ID, "pipeline/mosaic"))
-				.withVertexShader("core/screenquad")
-				.withFragmentShader(Identifier.fromNamespaceAndPath(MosaicMod.ID, "core/mosaic"))
-				.withBindGroupLayout(BindGroupLayout.builder()
-						.withUniform("InSampler", UniformType.COMBINED_IMAGE_SAMPLER)
-						.withUniform("MosaicConfig", UniformType.UNIFORM_BUFFER)
-						.build())
-				.withColorTargetState(ColorTargetState.DEFAULT)
-				.withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
-				.build());
+		worldPipeline = pipeline("pipeline/mosaic", false);
+		handPipeline = pipeline("pipeline/mosaic_hand", true);
 	}
 
-	/** 월드를 그리기 전에, 이번 프레임에 보이는 대상의 상자를 모읍니다. */
-	public static void collect() {
-		boxes.clear();
-		Minecraft mc = Minecraft.getInstance();
+	private static RenderPipeline pipeline(String name, boolean hand) {
+		BindGroupLayout.Builder layout = BindGroupLayout.builder()
+				.withUniform("SceneSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+				.withUniform("DepthSampler", UniformType.COMBINED_IMAGE_SAMPLER)
+				.withUniform("MosaicConfig", UniformType.UNIFORM_BUFFER);
 
-		if (!Config.enabled || mc.level == null || mc.getCameraEntity() == null) {
+		if (!hand) {
+			layout.withUniform("MaskSampler", UniformType.COMBINED_IMAGE_SAMPLER);
+		}
+
+		RenderPipeline.Builder builder = RenderPipeline.builder()
+				.withLocation(Identifier.fromNamespaceAndPath(MosaicMod.ID, name))
+				.withVertexShader("core/screenquad")
+				.withFragmentShader(Identifier.fromNamespaceAndPath(MosaicMod.ID, "core/mosaic"))
+				.withBindGroupLayout(layout.build())
+				.withColorTargetState(ColorTargetState.DEFAULT)
+				.withPrimitiveTopology(PrimitiveTopology.TRIANGLES);
+
+		if (hand) {
+			builder.withShaderDefine("HAND");
+		}
+
+		return RenderPipelines.register(builder.build());
+	}
+
+	public static void setTerrain(ChunkSectionsToRender sections) {
+		terrain = sections;
+	}
+
+	/** 게임이 대상 목록을 비우기 전에, 같은 대상을 마스크용으로 한 번 더 등록합니다. */
+	public static void submit(LevelRenderer levelRenderer, LevelRenderState state) {
+		if (!Config.enabled) {
 			return;
 		}
 
-		LevelRenderState state = mc.gameRenderer.gameRenderState().levelRenderState;
-		Vec3 camera = state.cameraRenderState.pos;
-		List<AABB> found = new ArrayList<>();
+		LevelRendererAccessor accessor = (LevelRendererAccessor) levelRenderer;
+		PoseStack poseStack = new PoseStack();
 
-		if (Config.entities) {
-			for (EntityRenderState e : state.entityRenderStates) {
-				if (e.isInvisible || e.boundingBoxWidth <= 0 || e.boundingBoxHeight <= 0) {
-					continue;
-				}
-
-				double half = e.boundingBoxWidth / 2.0;
-				AABB box = new AABB(e.x - half, e.y, e.z - half, e.x + half, e.y + e.boundingBoxHeight, e.z + half);
-
-				if (visible(mc, camera, box, null)) {
-					// 팔다리처럼 상자 밖으로 나오는 부분을 위한 여유
-					found.add(box.inflate(0.1));
-				}
-			}
+		if (Config.entities && !state.entityRenderStates.isEmpty()) {
+			accessor.entityMosaic$submitEntities(poseStack, state, maskSubmits);
+			submitted = true;
 		}
 
-		if (Config.blockEntities) {
-			for (BlockEntityRenderState b : state.blockEntityRenderStates) {
-				AABB box = new AABB(b.blockPos);
-
-				if (visible(mc, camera, box, b.blockPos)) {
-					found.add(box);
-				}
-			}
+		if (Config.blockEntities && !state.blockEntityRenderStates.isEmpty()) {
+			accessor.entityMosaic$submitBlockEntities(poseStack, state, maskSubmits);
+			submitted = true;
 		}
 
-		found.sort(Comparator.comparingDouble(b -> b.getCenter().distanceToSqr(camera)));
-		boxes.addAll(found.subList(0, Math.min(found.size(), MAX_RECTS)));
-	}
-
-	/** 벽에 완전히 가려진 대상은 제외합니다. */
-	private static boolean visible(Minecraft mc, Vec3 camera, AABB box, BlockPos self) {
-		Vec3 c = box.getCenter();
-		double x = box.getXsize() * 0.45;
-		double y = box.getYsize() * 0.45;
-		double z = box.getZsize() * 0.45;
-
-		for (int i = 0; i < 9; i++) {
-			Vec3 to = i == 8 ? c : c.add((i & 1) == 0 ? -x : x, (i & 2) == 0 ? -y : y, (i & 4) == 0 ? -z : z);
-			BlockHitResult hit = mc.level.clip(new ClipContext(camera, to,
-					ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.getCameraEntity()));
-
-			if (hit.getType() == HitResult.Type.MISS || hit.getBlockPos().equals(self)) {
-				return true;
-			}
+		if (Config.particles && !state.particlesRenderState.particles.isEmpty()) {
+			state.particlesRenderState.submit(maskSubmits, state.cameraRenderState);
+			submitted = true;
 		}
-
-		return false;
-	}
-
-	public static void setProjection(Matrix4f matrix) {
-		projection.set(matrix);
 	}
 
 	/** 월드를 그린 직후(손과 HUD를 그리기 전)에 호출됩니다. */
-	public static void render() {
-		if (boxes.isEmpty()) {
+	public static void renderWorld() {
+		if (!submitted) {
 			return;
 		}
 
+		submitted = false;
 		Minecraft mc = Minecraft.getInstance();
 		RenderTarget main = mc.gameRenderer.mainRenderTarget();
-		CameraRenderState camera = mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
-		Matrix4f viewProjection = new Matrix4f(projection).mul(camera.viewRotationMatrix);
+		resize(main);
 
-		ByteBuffer data = ByteBuffer.allocateDirect(16 + MAX_RECTS * 16).order(ByteOrder.nativeOrder());
-		data.position(16);
-		int count = 0;
-
-		for (AABB box : boxes) {
-			float[] r = project(box, camera.pos, viewProjection, main.width, main.height);
-
-			if (r != null) {
-				data.putFloat(r[0]).putFloat(r[1]).putFloat(r[2]).putFloat(r[3]);
-				count++;
-			}
+		// 그림자, 이름표, 외곽선은 모자이크 대상에서 제외
+		for (SubmitNodeCollection collection : maskSubmits.getSubmitsPerOrder().values()) {
+			collection.shadows.clear();
+			collection.nameTags.clear();
+			collection.shapeOutlines.clear();
+			collection.outline.clear();
 		}
 
-		if (count == 0) {
+		Matrix4fStack modelView = RenderSystem.getModelViewStack();
+		modelView.pushMatrix();
+		modelView.mul(mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState.viewRotationMatrix);
+
+		try (FeatureRenderDispatcher.PreparedFrame frame = mc.gameRenderer.featureRenderDispatcher().prepareFrame(maskSubmits)) {
+			CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+
+			// 1) 불투명한 블록을 먼저 그려 벽에 가려지는 부분을 걸러냄 (물, 유리는 가리지 않음)
+			try (RenderPass pass = encoder.createRenderPass(() -> "entity_mosaic terrain",
+					mask.getColorTextureView(), Optional.of(new Vector4f()),
+					mask.getDepthTextureView(), OptionalDouble.of(RenderSystem.DEFAULT_DEPTH_CLEAR_VALUE))) {
+				RenderSystem.bindDefaultUniforms(pass);
+
+				if (terrain != null) {
+					terrain.renderGroup(ChunkSectionLayerGroup.OPAQUE, pass,
+							((LevelRendererAccessor) mc.levelRenderer).entityMosaic$sampler(),
+							mc.getTextureManager().getTexture(TextureAtlas.LOCATION_BLOCKS).getTextureView(), false);
+				}
+			}
+
+			// 2) 색만 지우고 대상을 그림
+			try (RenderPass pass = encoder.createRenderPass(() -> "entity_mosaic mask",
+					mask.getColorTextureView(), Optional.of(new Vector4f()),
+					mask.getDepthTextureView(), OptionalDouble.empty())) {
+				RenderSystem.bindDefaultUniforms(pass);
+				FeatureRenderDispatcher.renderAllFeatures(pass, frame);
+			}
+		} finally {
+			modelView.popMatrix();
+			terrain = null;
+		}
+
+		composite(main, worldPipeline, mask.getDepthTextureView(), mask.getColorTextureView());
+	}
+
+	/** 손을 그린 직후에 호출됩니다. */
+	public static void renderHand(RenderTarget handTarget) {
+		if (!Config.enabled || !Config.hand) {
 			return;
 		}
 
-		data.putFloat(0, main.width).putFloat(4, main.height).putFloat(8, Config.size).putFloat(12, count);
-		data.position(0);
+		RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
+		resize(main);
+		composite(main, handPipeline, handTarget.getDepthTextureView(), null);
+	}
 
-		if (copy == null || copy.width != main.width || copy.height != main.height) {
-			if (copy != null) {
-				copy.destroyBuffers();
-			}
-
-			copy = new TextureTarget("entity_mosaic copy", main.width, main.height,
-					main.getColorTexture().getFormat(), null);
+	private static void resize(RenderTarget main) {
+		if (scene != null && scene.width == main.width && scene.height == main.height) {
+			return;
 		}
 
+		if (scene != null) {
+			scene.destroyBuffers();
+			mask.destroyBuffers();
+		}
+
+		scene = new TextureTarget("entity_mosaic scene", main.width, main.height,
+				main.getColorTexture().getFormat(), null);
+		mask = new TextureTarget("entity_mosaic mask", main.width, main.height,
+				main.getColorTexture().getFormat(), main.getDepthTexture().getFormat());
+	}
+
+	private static void composite(RenderTarget main, RenderPipeline pipeline, GpuTextureView depth, GpuTextureView maskColor) {
 		if (uniforms == null) {
 			uniforms = RenderSystem.getDevice().createBuffer(() -> "entity_mosaic uniforms",
-					GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, data.capacity());
+					GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, 16);
 		}
 
-		copy.copyColorFrom(main);
+		ByteBuffer data = ByteBuffer.allocateDirect(16).order(ByteOrder.nativeOrder());
+		data.putFloat(main.width).putFloat(main.height).putFloat(Config.size)
+				.putFloat((float) RenderSystem.DEFAULT_DEPTH_CLEAR_VALUE);
+		data.flip();
+
+		scene.copyColorFrom(main);
 		CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
 		encoder.writeToBuffer(uniforms.slice(), data);
+		GpuSampler sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
 
 		try (RenderPass pass = encoder.createRenderPass(() -> "entity_mosaic", main.getColorTextureView(), Optional.empty())) {
 			pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
-			pass.setUniform("InSampler", copy.getColorTextureView(),
-					RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+			pass.setUniform("SceneSampler", scene.getColorTextureView(), sampler);
+			pass.setUniform("DepthSampler", depth, sampler);
+
+			if (maskColor != null) {
+				pass.setUniform("MaskSampler", maskColor, sampler);
+			}
+
 			pass.setUniform("MosaicConfig", uniforms);
 			pass.draw(3, 1, 0, 0);
 		}
-	}
-
-	/** 상자를 화면 픽셀 사각형으로 바꿉니다. 카메라 뒤쪽 부분은 잘라냅니다. */
-	private static float[] project(AABB box, Vec3 camera, Matrix4f viewProjection, int width, int height) {
-		Vector4f[] corners = new Vector4f[8];
-
-		for (int i = 0; i < 8; i++) {
-			corners[i] = viewProjection.transform(new Vector4f(
-					(float) (((i & 1) == 0 ? box.minX : box.maxX) - camera.x),
-					(float) (((i & 2) == 0 ? box.minY : box.maxY) - camera.y),
-					(float) (((i & 4) == 0 ? box.minZ : box.maxZ) - camera.z),
-					1.0f));
-		}
-
-		float[] r = {Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
-
-		for (int i = 0; i < 8; i++) {
-			if (corners[i].w >= NEAR_W) {
-				include(r, corners[i], width, height);
-			}
-
-			for (int bit = 1; bit <= 4; bit <<= 1) {
-				int j = i | bit;
-
-				if (j != i && (corners[i].w >= NEAR_W) != (corners[j].w >= NEAR_W)) {
-					float t = (NEAR_W - corners[i].w) / (corners[j].w - corners[i].w);
-					include(r, new Vector4f(corners[i]).lerp(corners[j], t), width, height);
-				}
-			}
-		}
-
-		return r[0] < width && r[2] > 0 && r[1] < height && r[3] > 0 ? r : null;
-	}
-
-	private static void include(float[] r, Vector4f clip, int width, int height) {
-		float x = (clip.x / clip.w * 0.5f + 0.5f) * width;
-		float y = (clip.y / clip.w * 0.5f + 0.5f) * height;
-		r[0] = Math.min(r[0], x);
-		r[1] = Math.min(r[1], y);
-		r[2] = Math.max(r[2], x);
-		r[3] = Math.max(r[3], y);
 	}
 }

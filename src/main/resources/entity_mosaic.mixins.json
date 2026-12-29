@@ -3,7 +3,9 @@
   "package": "com.idoe.mosaic.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
-    "GameRendererMixin"
+    "GameRendererMixin",
+    "LevelRendererAccessor",
+    "LevelRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1
