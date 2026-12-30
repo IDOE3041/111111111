@@ -129,8 +129,10 @@ public final class MosaicRenderer {
 			submitNameTags(mc, state);
 		}
 
-		// 끈 엔티티가 켠 대상 앞에 서 있을 수 있으면, 모든 대상을 깊이 비교로 처리해 덮지 않음
+		// 끈 엔티티, 블록, 손이 켠 대상 앞에 서 있을 수 있으면, 모든 대상을 깊이 비교로 처리해 덮지 않음
 		boolean keepFront = !Config.entities
+				|| !Config.hand // Iris는 손을 월드 처리 전에 그림
+				|| (!Config.blockEntities && !state.blockEntityRenderStates.isEmpty())
 				|| state.entityRenderStates.stream().anyMatch(e -> !selected(e));
 
 		if (Config.entities) {

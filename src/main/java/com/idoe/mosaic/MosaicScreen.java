@@ -1,10 +1,15 @@
 package com.idoe.mosaic;
 
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
 /** 게임 안 설정 창. 바꾸는 즉시 뒤의 화면에 반영됩니다. */
@@ -35,12 +40,29 @@ public class MosaicScreen extends Screen {
 			button.setMessage(styleText());
 		}).bounds(x, y + 66, WIDTH, 20).build());
 
+		int right = x + WIDTH / 2 + 2;
+		addToggle(x, y + 90, "hand", () -> Config.hand, value -> Config.hand = value);
+		addToggle(right, y + 90, "particles", () -> Config.particles, value -> Config.particles = value);
+		addToggle(x, y + 114, "block_entities", () -> Config.blockEntities, value -> Config.blockEntities = value);
+		addToggle(right, y + 114, "name_tags", () -> Config.nameTags, value -> Config.nameTags = value);
+
 		addRenderableWidget(Button.builder(Component.translatable("entity_mosaic.entities.open"),
 				_ -> minecraft.gui.setScreen(new EntityScreen(this)))
-				.bounds(x, y + 90, WIDTH, 20).build());
+				.bounds(x, y + 144, WIDTH, 20).build());
 
 		addRenderableWidget(Button.builder(Component.translatable("gui.done"), _ -> onClose())
-				.bounds(x, y + 120, WIDTH, 20).build());
+				.bounds(x, y + 168, WIDTH, 20).build());
+	}
+
+	/** 손, 파티클 등 종류별 켜기/끄기 버튼 */
+	private void addToggle(int x, int y, String key, BooleanSupplier get, Consumer<Boolean> set) {
+		Supplier<Component> text = () -> Component.translatable("entity_mosaic.target." + key,
+				CommonComponents.optionStatus(get.getAsBoolean()));
+
+		addRenderableWidget(Button.builder(text.get(), button -> {
+			set.accept(!get.getAsBoolean());
+			button.setMessage(text.get());
+		}).bounds(x, y, WIDTH / 2 - 2, 20).build());
 	}
 
 	private static Component enabledText() {

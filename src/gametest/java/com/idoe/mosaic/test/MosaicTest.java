@@ -78,7 +78,18 @@ public class MosaicTest implements FabricClientGameTest {
 			});
 			context.waitTicks(5);
 			context.takeScreenshot("creeper-off");
-			context.runOnClient(_ -> Config.disabledEntities.clear());
+			context.runOnClient(client -> client.gui.setScreen(new MosaicScreen()));
+			context.waitTicks(3);
+			context.takeScreenshot("menu");
+			context.runOnClient(client -> {
+				client.gui.setScreen(null);
+				Config.disabledEntities.clear();
+				Config.hand = Config.particles = Config.blockEntities = Config.nameTags = false;
+			});
+			world.getServer().runCommand("/particle minecraft:flame -1 102 4 0.3 0.3 0.3 0 40 force");
+			context.waitTicks(3);
+			context.takeScreenshot("others-off");
+			context.runOnClient(_ -> Config.hand = Config.particles = Config.blockEntities = Config.nameTags = true);
 			context.runOnClient(_ -> Config.enabled = false);
 			context.waitTicks(3);
 			context.takeScreenshot("iris-off");

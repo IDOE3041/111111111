@@ -12,5 +12,9 @@
   "entity_mosaic.entities.title": "모자이크할 엔티티",
   "entity_mosaic.entities.search": "이름 검색",
   "entity_mosaic.entities.all_on": "전체 켜기",
-  "entity_mosaic.entities.all_off": "전체 끄기"
+  "entity_mosaic.entities.all_off": "전체 끄기",
+  "entity_mosaic.target.hand": "손: %s",
+  "entity_mosaic.target.particles": "파티클: %s",
+  "entity_mosaic.target.block_entities": "상자·표지판: %s",
+  "entity_mosaic.target.name_tags": "이름표: %s"
 }
