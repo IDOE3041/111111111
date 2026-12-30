@@ -68,6 +68,9 @@ public final class MosaicRenderer {
 	private static GpuBuffer uniforms;
 	private static TextureTarget scene;
 	private static TextureTarget mask;
+	/** 반투명 블록을 그리기 전의 깊이. 색유리나 물은 대상을 가린 것으로 보지 않기 위함 */
+	private static TextureTarget opaque;
+	private static boolean hasOpaque;
 
 	/** 시야가 완전히 트인 대상 (물이나 유리 너머 포함) */
 	private static final SubmitNodeStorage clearSubmits = new SubmitNodeStorage();
@@ -304,6 +307,33 @@ public final class MosaicRenderer {
 				|| (leavesHaveHoles && type instanceof LeavesBlock);
 	}
 
+	public static boolean needsOpaqueDepth() {
+		return hasOccluded;
+	}
+
+	/** 불투명한 것만 그려진 상태의 깊이를 저장하고, 이어서 그릴 패스를 만듭니다. */
+	public static RenderPass captureOpaqueDepth() {
+		RenderTarget main = Minecraft.getInstance().gameRenderer.mainRenderTarget();
+
+		if (opaque == null || opaque.width != main.width || opaque.height != main.height) {
+			if (opaque != null) {
+				opaque.destroyBuffers();
+			}
+
+			opaque = new TextureTarget("entity_mosaic opaque", main.width, main.height,
+					main.getColorTexture().getFormat(), main.getDepthTexture().getFormat());
+		}
+
+		opaque.copyDepthFrom(main);
+		hasOpaque = true;
+
+		RenderPass pass = RenderSystem.getDevice().createCommandEncoder().createRenderPass(
+				() -> "entity_mosaic translucent", main.getColorTextureView(), Optional.empty(),
+				main.getDepthTextureView(), OptionalDouble.empty());
+		RenderSystem.bindDefaultUniforms(pass);
+		return pass;
+	}
+
 	/** 월드를 그린 직후(손과 HUD를 그리기 전)에 호출됩니다. */
 	public static void renderWorld() {
 		Minecraft mc = Minecraft.getInstance();
@@ -333,6 +363,7 @@ public final class MosaicRenderer {
 			}
 		} finally {
 			modelView.popMatrix();
+			hasOpaque = false;
 		}
 	}
 
@@ -401,7 +432,10 @@ public final class MosaicRenderer {
 			}
 		}
 
-		composite(main, pipeline);
+		// 가림 검사는 반투명 블록이 빠진 깊이를 사용
+		boolean useOpaque = hasOpaque && pipeline == occludedPipeline
+				&& opaque.width == main.width && opaque.height == main.height;
+		composite(main, pipeline, useOpaque ? opaque : main);
 	}
 
 	private static void resize(RenderTarget main) {
@@ -420,7 +454,7 @@ public final class MosaicRenderer {
 				main.getColorTexture().getFormat(), main.getDepthTexture().getFormat());
 	}
 
-	private static void composite(RenderTarget main, RenderPipeline pipeline) {
+	private static void composite(RenderTarget main, RenderPipeline pipeline, RenderTarget depth) {
 		if (uniforms == null) {
 			uniforms = RenderSystem.getDevice().createBuffer(() -> "entity_mosaic uniforms",
 					GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, 32);
@@ -442,7 +476,7 @@ public final class MosaicRenderer {
 			pass.setUniform("SceneSampler", scene.getColorTextureView(), sampler);
 			pass.setUniform("MaskSampler", mask.getColorTextureView(), sampler);
 			pass.setUniform("DepthSampler", mask.getDepthTextureView(), sampler);
-			pass.setUniform("MainDepthSampler", main.getDepthTextureView(), sampler);
+			pass.setUniform("MainDepthSampler", depth.getDepthTextureView(), sampler);
 
 			pass.setUniform("MosaicConfig", uniforms);
 			pass.draw(3, 1, 0, 0);

@@ -26,7 +26,8 @@ public class MosaicTest implements FabricClientGameTest {
 			world.getServer().runCommand("/fill 3 100 6 6 103 6 minecraft:oak_planks");
 			world.getServer().runCommand("/summon minecraft:pig 5 100 8 {NoAI:1b,CustomName:\"HiddenPig\",CustomNameVisible:1b}");
 			// 유리 뒤의 양은 모자이크, 벽에 반쯤 가려진 소는 보이는 부분만
-			world.getServer().runCommand("/fill -5 100 4 -4 102 4 minecraft:glass");
+			world.getServer().runCommand("/fill -5 100 4 -4 102 4 minecraft:blue_stained_glass");
+			world.getServer().runCommand("/setblock -5 100 5 minecraft:stone_slab");
 			world.getServer().runCommand("/summon minecraft:sheep -5 100 6 {NoAI:1b}");
 			world.getServer().runCommand("/summon minecraft:cow 3 100 7 {NoAI:1b}");
 			world.getServer().runCommand("/item replace entity @a weapon.mainhand with minecraft:diamond_sword");
