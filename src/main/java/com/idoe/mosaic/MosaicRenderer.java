@@ -197,13 +197,13 @@ public final class MosaicRenderer {
 		return keepFront && visibility == Visibility.CLEAR ? Visibility.PARTIAL : visibility;
 	}
 
-	/** 몸이 가려졌는지와 상관없이, 게임이 그리는 이름표를 따로 등록합니다. */
+	/** 몸이 가려졌는지, 그 엔티티를 켰는지와 상관없이, 게임이 그리는 이름표를 따로 등록합니다. */
 	@SuppressWarnings("unchecked")
 	private static void submitNameTags(Minecraft mc, LevelRenderState state) {
 		CameraRenderState camera = state.cameraRenderState;
 
 		for (EntityRenderState e : state.entityRenderStates) {
-			if ((e.nameTag == null && e.scoreText == null) || e.nameTagAttachment == null || !selected(e)) {
+			if ((e.nameTag == null && e.scoreText == null) || e.nameTagAttachment == null) {
 				continue;
 			}
 
