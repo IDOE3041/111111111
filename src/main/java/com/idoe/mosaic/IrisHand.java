@@ -48,7 +48,12 @@ final class IrisHand {
 					api = apiClass.getMethod("getInstance").invoke(null);
 					inUse = apiClass.getMethod("isShaderPackInUse");
 					Class<?> hand = Class.forName("net.irisshaders.iris.pathways.HandRenderer");
-					renderer = hand.getField("INSTANCE").get(null);
+					// 배포판(1.12.3)은 getInstance(), 일부 빌드는 INSTANCE 필드
+					try {
+						renderer = hand.getMethod("getInstance").invoke(null);
+					} catch (NoSuchMethodException e) {
+						renderer = hand.getField("INSTANCE").get(null);
+					}
 					solid = hand.getDeclaredField("renderingSolid");
 					solid.setAccessible(true);
 				} catch (ReflectiveOperationException e) {
