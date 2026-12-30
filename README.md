@@ -7,7 +7,7 @@
 - 설정 파일: `config/entity_mosaic.properties` (게임을 끈 상태에서 수정)
   - `size`: 모자이크 칸 크기(픽셀, 기본 12)
   - `nameTags`: 이름표 모자이크 (기본 true, 서버의 홀로그램 글자도 포함)
-  - `entities`, `blockEntities`: 대상별 켜기/끄기
+  - `entities`, `chests`, `signs`, `otherBlocks`: 대상별 켜기/끄기
 - 필요한 것: Fabric Loader, Fabric API
 
 ## 참고
