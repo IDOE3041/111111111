@@ -15,6 +15,8 @@
   "entity_mosaic.entities.all_off": "All off",
   "entity_mosaic.target.hand": "Hand: %s",
   "entity_mosaic.target.particles": "Particles: %s",
-  "entity_mosaic.target.block_entities": "Chests/signs: %s",
-  "entity_mosaic.target.name_tags": "Name tags: %s"
+  "entity_mosaic.target.name_tags": "Name tags: %s",
+  "entity_mosaic.target.chests": "Chests: %s",
+  "entity_mosaic.target.signs": "Signs: %s",
+  "entity_mosaic.target.other_blocks": "Other blocks: %s"
 }

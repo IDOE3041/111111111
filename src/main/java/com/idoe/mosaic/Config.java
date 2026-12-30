@@ -15,7 +15,9 @@ import net.fabricmc.loader.api.FabricLoader;
 public final class Config {
 	public static boolean enabled = true;
 	public static boolean entities = true;
-	public static boolean blockEntities = true;
+	public static boolean chests = true;
+	public static boolean signs = true;
+	public static boolean otherBlocks = true;
 	public static boolean particles = true;
 	public static boolean hand = true;
 	public static boolean nameTags = true;
@@ -39,7 +41,11 @@ public final class Config {
 
 		enabled = Boolean.parseBoolean(p.getProperty("enabled", "true"));
 		entities = Boolean.parseBoolean(p.getProperty("entities", "true"));
-		blockEntities = Boolean.parseBoolean(p.getProperty("blockEntities", "true"));
+		// 예전 설정의 blockEntities=false는 세 항목 모두 끔으로 이어받음
+		String blocks = p.getProperty("blockEntities", "true");
+		chests = Boolean.parseBoolean(p.getProperty("chests", blocks));
+		signs = Boolean.parseBoolean(p.getProperty("signs", blocks));
+		otherBlocks = Boolean.parseBoolean(p.getProperty("otherBlocks", blocks));
 		particles = Boolean.parseBoolean(p.getProperty("particles", "true"));
 		hand = Boolean.parseBoolean(p.getProperty("hand", "true"));
 
@@ -68,7 +74,9 @@ public final class Config {
 		Properties p = new Properties();
 		p.setProperty("enabled", Boolean.toString(enabled));
 		p.setProperty("entities", Boolean.toString(entities));
-		p.setProperty("blockEntities", Boolean.toString(blockEntities));
+		p.setProperty("chests", Boolean.toString(chests));
+		p.setProperty("signs", Boolean.toString(signs));
+		p.setProperty("otherBlocks", Boolean.toString(otherBlocks));
 		p.setProperty("particles", Boolean.toString(particles));
 		p.setProperty("hand", Boolean.toString(hand));
 		p.setProperty("nameTags", Boolean.toString(nameTags));

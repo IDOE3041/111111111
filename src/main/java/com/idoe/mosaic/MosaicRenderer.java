@@ -35,6 +35,7 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.SubmitNodeCollection;
 import net.minecraft.client.renderer.SubmitNodeStorage;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
@@ -132,7 +133,7 @@ public final class MosaicRenderer {
 		// 끈 엔티티, 블록, 손이 켠 대상 앞에 서 있을 수 있으면, 모든 대상을 깊이 비교로 처리해 덮지 않음
 		boolean keepFront = !Config.entities
 				|| !Config.hand // Iris는 손을 월드 처리 전에 그림
-				|| (!Config.blockEntities && !state.blockEntityRenderStates.isEmpty())
+				|| state.blockEntityRenderStates.stream().anyMatch(b -> !selected(b))
 				|| state.entityRenderStates.stream().anyMatch(e -> !selected(e));
 
 		if (Config.entities) {
@@ -165,11 +166,11 @@ public final class MosaicRenderer {
 			});
 		}
 
-		if (Config.blockEntities) {
-			split(state.blockEntityRenderStates,
-					b -> front(visibility(mc, camera, new AABB(b.blockPos), b.blockPos), keepFront),
-					storage -> accessor.entityMosaic$submitBlockEntities(poseStack, state, storage));
-		}
+		split(state.blockEntityRenderStates,
+				b -> selected(b)
+						? front(visibility(mc, camera, new AABB(b.blockPos), b.blockPos), keepFront)
+						: Visibility.HIDDEN,
+				storage -> accessor.entityMosaic$submitBlockEntities(poseStack, state, storage));
 
 		if (Config.particles && !state.particlesRenderState.particles.isEmpty()) {
 			state.particlesRenderState.submit(occludedSubmits, state.cameraRenderState);
@@ -179,6 +180,17 @@ public final class MosaicRenderer {
 
 	private static boolean selected(EntityRenderState e) {
 		return !Config.disabledEntities.contains(BuiltInRegistries.ENTITY_TYPE.getKey(e.entityType).toString());
+	}
+
+	/** 블록 엔티티는 상자, 표지판, 그 밖의 블록으로 나눠 켜고 끔 */
+	private static boolean selected(BlockEntityRenderState b) {
+		String id = BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(b.blockEntityType).getPath();
+
+		if (id.endsWith("chest")) {
+			return Config.chests;
+		}
+
+		return id.endsWith("sign") ? Config.signs : Config.otherBlocks;
 	}
 
 	private static Visibility front(Visibility visibility, boolean keepFront) {

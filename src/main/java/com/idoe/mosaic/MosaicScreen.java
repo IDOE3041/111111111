@@ -43,15 +43,17 @@ public class MosaicScreen extends Screen {
 		int right = x + WIDTH / 2 + 2;
 		addToggle(x, y + 90, "hand", () -> Config.hand, value -> Config.hand = value);
 		addToggle(right, y + 90, "particles", () -> Config.particles, value -> Config.particles = value);
-		addToggle(x, y + 114, "block_entities", () -> Config.blockEntities, value -> Config.blockEntities = value);
-		addToggle(right, y + 114, "name_tags", () -> Config.nameTags, value -> Config.nameTags = value);
+		addToggle(x, y + 114, "name_tags", () -> Config.nameTags, value -> Config.nameTags = value);
+		addToggle(right, y + 114, "chests", () -> Config.chests, value -> Config.chests = value);
+		addToggle(x, y + 138, "signs", () -> Config.signs, value -> Config.signs = value);
+		addToggle(right, y + 138, "other_blocks", () -> Config.otherBlocks, value -> Config.otherBlocks = value);
 
 		addRenderableWidget(Button.builder(Component.translatable("entity_mosaic.entities.open"),
 				_ -> minecraft.gui.setScreen(new EntityScreen(this)))
-				.bounds(x, y + 144, WIDTH, 20).build());
+				.bounds(x, y + 168, WIDTH, 20).build());
 
 		addRenderableWidget(Button.builder(Component.translatable("gui.done"), _ -> onClose())
-				.bounds(x, y + 168, WIDTH, 20).build());
+				.bounds(x, y + 192, WIDTH, 20).build());
 	}
 
 	/** 손, 파티클 등 종류별 켜기/끄기 버튼 */

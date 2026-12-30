@@ -38,6 +38,8 @@ public class MosaicTest implements FabricClientGameTest {
 			world.getServer().runCommand("/fill 0 102 9 3 105 9 minecraft:stone_bricks");
 			world.getServer().runCommand("/fill -1 102 7 4 105 7 minecraft:red_stained_glass");
 			world.getServer().runCommand("/summon minecraft:painting 1 103 8 {facing:2b,variant:\"minecraft:pool\"}");
+			// 글자가 있는 표지판
+			world.getServer().runCommand("/setblock -1 100 3 minecraft:oak_sign[rotation=8]{front_text:{messages:[\"SIGN\",\"TEXT\",\"HERE\",\"\"]}}");
 			// 방벽 뒤의 크리퍼, 신호기 뒤의 상자
 			world.getServer().runCommand("/fill 0 100 4 0 102 4 minecraft:barrier");
 			world.getServer().runCommand("/setblock 2 100 4 minecraft:beacon");
@@ -84,12 +86,22 @@ public class MosaicTest implements FabricClientGameTest {
 			context.runOnClient(client -> {
 				client.gui.setScreen(null);
 				Config.disabledEntities.clear();
-				Config.hand = Config.particles = Config.blockEntities = Config.nameTags = false;
+				Config.hand = Config.particles = Config.chests = Config.signs = Config.otherBlocks = Config.nameTags = false;
 			});
 			world.getServer().runCommand("/particle minecraft:flame -1 102 4 0.3 0.3 0.3 0 40 force");
 			context.waitTicks(3);
 			context.takeScreenshot("others-off");
-			context.runOnClient(_ -> Config.hand = Config.particles = Config.blockEntities = Config.nameTags = true);
+			context.runOnClient(_ -> Config.hand = Config.particles = Config.chests = Config.signs = Config.otherBlocks = Config.nameTags = true);
+			context.runOnClient(_ -> Config.chests = false);
+			context.waitTicks(3);
+			context.takeScreenshot("chests-off");
+			context.runOnClient(_ -> {
+				Config.chests = true;
+				Config.signs = false;
+			});
+			context.waitTicks(3);
+			context.takeScreenshot("signs-off");
+			context.runOnClient(_ -> Config.signs = true);
 			context.runOnClient(_ -> Config.enabled = false);
 			context.waitTicks(3);
 			context.takeScreenshot("iris-off");
