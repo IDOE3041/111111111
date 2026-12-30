@@ -4,6 +4,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import com.idoe.mosaic.Config;
+import com.idoe.mosaic.MosaicScreen;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.loader.api.FabricLoader;
@@ -45,6 +46,18 @@ public class MosaicTest implements FabricClientGameTest {
 			world.getServer().runCommand("/particle minecraft:flame -1 102 4 0.3 0.3 0.3 0 40 force");
 			context.waitTicks(3);
 			context.takeScreenshot("iris-on");
+			context.runOnClient(client -> {
+				Config.black = true;
+				Config.size = 24;
+				client.gui.setScreen(new MosaicScreen());
+			});
+			context.waitTicks(5);
+			context.takeScreenshot("menu-black");
+			context.runOnClient(client -> {
+				client.gui.setScreen(null);
+				Config.black = false;
+				Config.size = 12;
+			});
 			context.runOnClient(_ -> Config.enabled = false);
 			context.waitTicks(3);
 			context.takeScreenshot("iris-off");

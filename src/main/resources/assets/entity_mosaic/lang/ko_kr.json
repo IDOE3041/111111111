@@ -2,5 +2,10 @@
   "key.category.entity_mosaic.main": "엔티티 모자이크",
   "key.entity_mosaic.toggle": "모자이크 켜기/끄기",
   "entity_mosaic.on": "모자이크 켜짐",
-  "entity_mosaic.off": "모자이크 꺼짐"
+  "entity_mosaic.off": "모자이크 꺼짐",
+  "key.entity_mosaic.settings": "모자이크 설정 창 열기",
+  "entity_mosaic.screen.title": "모자이크 설정",
+  "entity_mosaic.style.mosaic": "방식: 모자이크",
+  "entity_mosaic.style.black": "방식: 검은색",
+  "entity_mosaic.size": "칸 크기: %s"
 }

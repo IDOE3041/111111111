@@ -17,6 +17,7 @@ public final class Config {
 	public static boolean particles = true;
 	public static boolean hand = true;
 	public static boolean nameTags = true;
+	public static boolean black = false;
 	public static int size = 12;
 
 	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("entity_mosaic.properties");
@@ -40,6 +41,8 @@ public final class Config {
 
 		nameTags = Boolean.parseBoolean(p.getProperty("nameTags", "true"));
 
+		black = Boolean.parseBoolean(p.getProperty("black", "false"));
+
 		try {
 			size = Math.clamp(Integer.parseInt(p.getProperty("size", "12").trim()), 2, 128);
 		} catch (NumberFormatException e) {
@@ -57,6 +60,7 @@ public final class Config {
 		p.setProperty("particles", Boolean.toString(particles));
 		p.setProperty("hand", Boolean.toString(hand));
 		p.setProperty("nameTags", Boolean.toString(nameTags));
+		p.setProperty("black", Boolean.toString(black));
 		p.setProperty("size", Integer.toString(size));
 
 		try (Writer w = Files.newBufferedWriter(FILE)) {

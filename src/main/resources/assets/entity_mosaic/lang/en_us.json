@@ -2,5 +2,10 @@
   "key.category.entity_mosaic.main": "Entity Mosaic",
   "key.entity_mosaic.toggle": "Toggle mosaic",
   "entity_mosaic.on": "Mosaic on",
-  "entity_mosaic.off": "Mosaic off"
+  "entity_mosaic.off": "Mosaic off",
+  "key.entity_mosaic.settings": "Open mosaic settings",
+  "entity_mosaic.screen.title": "Mosaic Settings",
+  "entity_mosaic.style.mosaic": "Style: mosaic",
+  "entity_mosaic.style.black": "Style: black",
+  "entity_mosaic.size": "Block size: %s"
 }

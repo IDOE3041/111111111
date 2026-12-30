@@ -25,7 +25,14 @@ public class MosaicMod implements ClientModInitializer {
 		KeyMapping toggle = KeyMappingHelper.registerKeyMapping(
 				new KeyMapping("key.entity_mosaic.toggle", InputConstants.KEY_N, category));
 
+		KeyMapping settings = KeyMappingHelper.registerKeyMapping(
+				new KeyMapping("key.entity_mosaic.settings", InputConstants.KEY_B, category));
+
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			while (settings.consumeClick()) {
+				client.gui.setScreen(new MosaicScreen());
+			}
+
 			while (toggle.consumeClick()) {
 				Config.enabled = !Config.enabled;
 				Config.save();

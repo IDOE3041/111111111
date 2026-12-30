@@ -8,6 +8,7 @@ uniform sampler2D MainDepthSampler; // 화면 전체의 깊이
 
 layout(std140) uniform MosaicConfig {
     vec4 Screen; // 너비, 높이, 칸 크기, 초기화 깊이값
+    vec4 Style;  // x: 1이면 검은색
 };
 
 layout(location = 0) in vec2 texCoord;
@@ -61,5 +62,5 @@ void main() {
     }
     vec2 center = min(cell + size * 0.5, Screen.xy - 0.5) / Screen.xy;
     vec3 color = isTarget(center) || count == 0.0 ? texture(SceneSampler, center).rgb : sum / count;
-    fragColor = vec4(color, 1.0);
+    fragColor = vec4(Style.x > 0.5 ? vec3(0.0) : color, 1.0);
 }
