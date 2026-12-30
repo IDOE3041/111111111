@@ -17,7 +17,8 @@ public class MosaicScreen extends Screen {
 
 	@Override
 	protected void init() {
-		int x = (width - WIDTH) / 2;
+		// 화면 가운데의 대상이 보이도록 왼쪽에 배치
+		int x = 10;
 		int y = 20;
 
 		addRenderableWidget(new StringWidget(x, y, WIDTH, 12, title, font));
