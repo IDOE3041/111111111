@@ -18,16 +18,16 @@ jobs:
         with:
           name: entity-mosaic
           path: build/libs/*.jar
-      - name: javap
-        run: |
-          J=$(find ~/.gradle .gradle -name "iris*.jar" | head -1); echo "$J"
-          javap -p -classpath "$J" net.irisshaders.iris.pathways.HandRenderer
-          unzip -l "$J" | grep -i hand
       - name: 그래픽 라이브러리 설치
         run: sudo apt-get update -q && sudo apt-get install -yq libgl1-mesa-dri libglx-mesa0 mesa-vulkan-drivers
       - name: 게임을 띄워 확인
         timeout-minutes: 12
         run: xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX" ./gradlew runClientGameTest
+      - name: javap
+        run: |
+          J=$(find ~ /home/runner . -name "*iris*.jar" 2>/dev/null | head -1); echo "JAR=$J"
+          unzip -l "$J" | grep -i hand
+          for c in $(unzip -l "$J" | grep -oE "net/irisshaders/[A-Za-z/]*HandRenderer\.class"); do javap -p -classpath "$J" "${c%.class}"; done
       - name: 결과를 ci-results 브랜치에 저장
         if: always()
         run: |
