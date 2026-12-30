@@ -14,6 +14,14 @@ jobs:
           java-version: '25'
           distribution: 'microsoft'
       - run: ./gradlew build -x runClientGameTest
+      - name: javap
+        run: |
+          J=$(find ~/.gradle -name "minecraft-merged-deobf-26.3.jar" | head -1); echo "JAR=$J"
+          javap -p -c -classpath "$J" net.minecraft.client.renderer.LevelRenderer > /tmp/lr.txt
+          grep -nE "^  [a-z].*\(|^  (public|private|protected|static|final).*\(" /tmp/lr.txt | grep -iE "main|transparen|executeSolid|lambda|render\("
+          echo ---- ; grep -n -B45 -A5 "invoke.*executeClassicTransparency\|invoke.*executeSolid\|invoke.*executeImproved\|invoke.*executeOrderIndependent" /tmp/lr.txt | head -250
+          javap -p -classpath "$J" com.mojang.blaze3d.pipeline.RenderTarget
+          exit 1
       - uses: actions/upload-artifact@v7
         with:
           name: entity-mosaic
