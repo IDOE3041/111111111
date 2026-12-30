@@ -52,6 +52,7 @@ import net.minecraft.world.level.block.FenceGateBlock;
 import net.minecraft.world.level.block.FenceBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.BeaconBlock;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.network.chat.Component;
@@ -126,9 +127,7 @@ public final class MosaicRenderer {
 
 		if (Config.entities) {
 			split(state.entityRenderStates, e -> {
-				double half = e.boundingBoxWidth / 2.0;
-				return visibility(mc, camera, new AABB(e.x - half, e.y, e.z - half,
-						e.x + half, e.y + e.boundingBoxHeight, e.z + half), null);
+				return visibility(mc, camera, bounds(mc, e), null);
 			}, storage -> {
 				// 이름표는 따로 처리하므로 몸을 등록할 때는 잠시 비움
 				List<Component> names = new ArrayList<>();
@@ -236,6 +235,24 @@ public final class MosaicRenderer {
 			states.clear();
 			states.addAll(original);
 		}
+	}
+
+	/**
+	 * 대상이 실제로 차지하는 상자. 그림이나 액자는 벽에 붙은 얇은 판이라,
+	 * 가로세로가 같은 기둥으로 보면 벽 속까지 검사해 가려졌다고 잘못 판단합니다.
+	 */
+	private static AABB bounds(Minecraft mc, EntityRenderState e) {
+		Vec3 pos = new Vec3(e.x, e.y, e.z);
+
+		// 움직이지 않는 대상(그림, 액자 등)은 위치가 정확히 일치하므로 실제 상자를 사용
+		for (Entity entity : mc.level.getEntities((Entity) null, new AABB(pos, pos).inflate(0.5), _ -> true)) {
+			if (entity.position().distanceToSqr(pos) < 1.0E-4) {
+				return entity.getBoundingBox();
+			}
+		}
+
+		double half = e.boundingBoxWidth / 2.0;
+		return new AABB(e.x - half, e.y, e.z - half, e.x + half, e.y + e.boundingBoxHeight, e.z + half);
 	}
 
 	/** 카메라에서 상자의 중심과 모서리까지 블록에 막히는지 확인합니다. */
