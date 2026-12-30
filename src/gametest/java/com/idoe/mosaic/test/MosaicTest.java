@@ -32,6 +32,10 @@ public class MosaicTest implements FabricClientGameTest {
 			world.getServer().runCommand("/item replace entity @a weapon.mainhand with minecraft:diamond_sword");
 			// 벽 바로 뒤의 플레이어 모양
 			world.getServer().runCommand("/summon minecraft:mannequin 4 100 7");
+			// 색유리 뒤, 벽에 붙은 그림
+			world.getServer().runCommand("/fill 0 102 9 3 105 9 minecraft:stone_bricks");
+			world.getServer().runCommand("/fill -1 102 7 4 105 7 minecraft:red_stained_glass");
+			world.getServer().runCommand("/summon minecraft:painting 1 103 8 {facing:2b,variant:\"minecraft:pool\"}");
 			// 방벽 뒤의 크리퍼, 신호기 뒤의 상자
 			world.getServer().runCommand("/fill 0 100 4 0 102 4 minecraft:barrier");
 			world.getServer().runCommand("/setblock 2 100 4 minecraft:beacon");
