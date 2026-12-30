@@ -41,6 +41,7 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.client.renderer.state.level.PlayerRenderState;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.VaultBlock;
@@ -128,9 +129,17 @@ public final class MosaicRenderer {
 			submitNameTags(mc, state);
 		}
 
+		// 끈 엔티티가 켠 대상 앞에 서 있을 수 있으면, 모든 대상을 깊이 비교로 처리해 덮지 않음
+		boolean keepFront = !Config.entities
+				|| state.entityRenderStates.stream().anyMatch(e -> !selected(e));
+
 		if (Config.entities) {
 			split(state.entityRenderStates, e -> {
-				return visibility(mc, camera, bounds(mc, e), null);
+				if (!selected(e)) {
+					return Visibility.HIDDEN;
+				}
+
+				return front(visibility(mc, camera, bounds(mc, e), null), keepFront);
 			}, storage -> {
 				// 이름표는 따로 처리하므로 몸을 등록할 때는 잠시 비움
 				List<Component> names = new ArrayList<>();
@@ -155,7 +164,8 @@ public final class MosaicRenderer {
 		}
 
 		if (Config.blockEntities) {
-			split(state.blockEntityRenderStates, b -> visibility(mc, camera, new AABB(b.blockPos), b.blockPos),
+			split(state.blockEntityRenderStates,
+					b -> front(visibility(mc, camera, new AABB(b.blockPos), b.blockPos), keepFront),
 					storage -> accessor.entityMosaic$submitBlockEntities(poseStack, state, storage));
 		}
 
@@ -165,13 +175,21 @@ public final class MosaicRenderer {
 		}
 	}
 
+	private static boolean selected(EntityRenderState e) {
+		return !Config.disabledEntities.contains(BuiltInRegistries.ENTITY_TYPE.getKey(e.entityType).toString());
+	}
+
+	private static Visibility front(Visibility visibility, boolean keepFront) {
+		return keepFront && visibility == Visibility.CLEAR ? Visibility.PARTIAL : visibility;
+	}
+
 	/** 몸이 가려졌는지와 상관없이, 게임이 그리는 이름표를 따로 등록합니다. */
 	@SuppressWarnings("unchecked")
 	private static void submitNameTags(Minecraft mc, LevelRenderState state) {
 		CameraRenderState camera = state.cameraRenderState;
 
 		for (EntityRenderState e : state.entityRenderStates) {
-			if ((e.nameTag == null && e.scoreText == null) || e.nameTagAttachment == null) {
+			if ((e.nameTag == null && e.scoreText == null) || e.nameTagAttachment == null || !selected(e)) {
 				continue;
 			}
 

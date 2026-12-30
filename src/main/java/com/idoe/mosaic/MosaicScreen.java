@@ -35,8 +35,12 @@ public class MosaicScreen extends Screen {
 			button.setMessage(styleText());
 		}).bounds(x, y + 66, WIDTH, 20).build());
 
+		addRenderableWidget(Button.builder(Component.translatable("entity_mosaic.entities.open"),
+				_ -> minecraft.gui.setScreen(new EntityScreen(this)))
+				.bounds(x, y + 90, WIDTH, 20).build());
+
 		addRenderableWidget(Button.builder(Component.translatable("gui.done"), _ -> onClose())
-				.bounds(x, y + 96, WIDTH, 20).build());
+				.bounds(x, y + 120, WIDTH, 20).build());
 	}
 
 	private static Component enabledText() {

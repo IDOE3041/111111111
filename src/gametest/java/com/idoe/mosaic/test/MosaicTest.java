@@ -4,6 +4,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import com.idoe.mosaic.Config;
+import com.idoe.mosaic.EntityScreen;
 import com.idoe.mosaic.MosaicScreen;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -63,6 +64,21 @@ public class MosaicTest implements FabricClientGameTest {
 				Config.black = false;
 				Config.size = 12;
 			});
+			context.runOnClient(client -> client.gui.setScreen(new EntityScreen(new MosaicScreen())));
+			context.waitTicks(3);
+			context.clickScreenButton("entity_mosaic.entities.all_off");
+			context.waitTicks(2);
+			context.takeScreenshot("entities-all-off");
+			context.runOnClient(client -> client.gui.setScreen(null));
+			context.waitTicks(5);
+			context.takeScreenshot("world-all-off");
+			context.runOnClient(_ -> {
+				Config.disabledEntities.clear();
+				Config.disabledEntities.add("minecraft:creeper");
+			});
+			context.waitTicks(5);
+			context.takeScreenshot("creeper-off");
+			context.runOnClient(_ -> Config.disabledEntities.clear());
 			context.runOnClient(_ -> Config.enabled = false);
 			context.waitTicks(3);
 			context.takeScreenshot("iris-off");

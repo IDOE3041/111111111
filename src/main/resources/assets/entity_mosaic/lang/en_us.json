@@ -7,5 +7,10 @@
   "entity_mosaic.screen.title": "Mosaic Settings",
   "entity_mosaic.style.mosaic": "Style: mosaic",
   "entity_mosaic.style.black": "Style: black",
-  "entity_mosaic.size": "Block size: %s"
+  "entity_mosaic.size": "Block size: %s",
+  "entity_mosaic.entities.open": "Choose entities...",
+  "entity_mosaic.entities.title": "Entities to mosaic",
+  "entity_mosaic.entities.search": "Search",
+  "entity_mosaic.entities.all_on": "All on",
+  "entity_mosaic.entities.all_off": "All off"
 }

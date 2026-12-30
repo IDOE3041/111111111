@@ -6,6 +6,8 @@ import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
+import java.util.Set;
+import java.util.TreeSet;
 
 import net.fabricmc.loader.api.FabricLoader;
 
@@ -19,6 +21,8 @@ public final class Config {
 	public static boolean nameTags = true;
 	public static boolean black = false;
 	public static int size = 12;
+	/** 모자이크하지 않을 엔티티 id. 새로 생기는 엔티티는 자동으로 켜짐 */
+	public static final Set<String> disabledEntities = new TreeSet<>();
 
 	private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("entity_mosaic.properties");
 
@@ -43,6 +47,14 @@ public final class Config {
 
 		black = Boolean.parseBoolean(p.getProperty("black", "false"));
 
+		disabledEntities.clear();
+
+		for (String id : p.getProperty("disabledEntities", "").split(",")) {
+			if (!id.isBlank()) {
+				disabledEntities.add(id.trim());
+			}
+		}
+
 		try {
 			size = Math.clamp(Integer.parseInt(p.getProperty("size", "12").trim()), 2, 128);
 		} catch (NumberFormatException e) {
@@ -61,6 +73,7 @@ public final class Config {
 		p.setProperty("hand", Boolean.toString(hand));
 		p.setProperty("nameTags", Boolean.toString(nameTags));
 		p.setProperty("black", Boolean.toString(black));
+		p.setProperty("disabledEntities", String.join(",", disabledEntities));
 		p.setProperty("size", Integer.toString(size));
 
 		try (Writer w = Files.newBufferedWriter(FILE)) {
