@@ -256,8 +256,8 @@ public final class MosaicRenderer {
 				accessor.entityMosaic$bobView(camera, poseStack);
 			}
 
-			gameRenderer.firstPersonHandsAndItemsRenderer.submitHandsWithItems(camera.cameraEntityPartialTicks,
-					poseStack, handSubmits, player, player.firstPersonHandsAndItems);
+			IrisHand.submit(() -> gameRenderer.firstPersonHandsAndItemsRenderer.submitHandsWithItems(
+					camera.cameraEntityPartialTicks, poseStack, handSubmits, player, player.firstPersonHandsAndItems));
 			mosaic(handSubmits, worldPipeline);
 		} finally {
 			modelView.popMatrix();
