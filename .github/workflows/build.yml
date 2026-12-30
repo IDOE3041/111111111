@@ -14,15 +14,6 @@ jobs:
           java-version: '25'
           distribution: 'microsoft'
       - run: ./gradlew build -x runClientGameTest
-      - name: javap
-        run: |
-          J=$(find ~/.gradle .gradle -name "*.jar" -path "*minecraft*" 2>/dev/null | while read f; do unzip -l "$f" 2>/dev/null | grep -q "net/minecraft/client/renderer/SubmitNodeCollection.class" && { echo "$f"; break; }; done)
-          echo "JAR=$J"
-          for c in SubmitNodeCollection SubmitNodeCollector OrderedSubmitNodeCollector entity.EntityRenderer entity.state.EntityRenderState; do javap -p -classpath "$J" net.minecraft.client.renderer.$c | grep -iE "nametag|class|interface|isDiscrete|seeThrough"; done
-          for c in $(unzip -l "$J" | grep -oE "net/minecraft/client/renderer/[A-Za-z/]*NameTag[A-Za-z$]*\.class"); do javap -p -classpath "$J" "${c%.class}"; done
-          javap -p -c -classpath "$J" net.minecraft.client.renderer.entity.EntityRenderer | grep -A60 "void submitNameDisplay(" | head -90
-          javap -p -classpath "$J" net.minecraft.client.Options | grep -i leaves
-          exit 1
       - uses: actions/upload-artifact@v7
         with:
           name: entity-mosaic

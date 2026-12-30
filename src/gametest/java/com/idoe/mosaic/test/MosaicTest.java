@@ -19,11 +19,11 @@ public class MosaicTest implements FabricClientGameTest {
 			world.getServer().runCommand("/fill -8 100 -8 8 106 12 minecraft:air");
 			world.getServer().runCommand("/tp @a 0 100 0 0 10");
 			world.getServer().runCommand("/summon minecraft:cow -2 100 5 {NoAI:1b}");
-			world.getServer().runCommand("/summon minecraft:creeper 0 100 5 {NoAI:1b}");
+			world.getServer().runCommand("/summon minecraft:creeper 0 100 5 {NoAI:1b,CustomName:\"Creeper\",CustomNameVisible:1b}");
 			world.getServer().runCommand("/setblock 2 100 5 minecraft:chest");
 			// 벽 뒤의 돼지: 모자이크되면 안 됨
 			world.getServer().runCommand("/fill 3 100 6 6 103 6 minecraft:oak_planks");
-			world.getServer().runCommand("/summon minecraft:pig 5 100 8 {NoAI:1b}");
+			world.getServer().runCommand("/summon minecraft:pig 5 100 8 {NoAI:1b,CustomName:\"HiddenPig\",CustomNameVisible:1b}");
 			// 유리 뒤의 양은 모자이크, 벽에 반쯤 가려진 소는 보이는 부분만
 			world.getServer().runCommand("/fill -5 100 4 -4 102 4 minecraft:glass");
 			world.getServer().runCommand("/summon minecraft:sheep -5 100 6 {NoAI:1b}");
@@ -31,6 +31,9 @@ public class MosaicTest implements FabricClientGameTest {
 			world.getServer().runCommand("/item replace entity @a weapon.mainhand with minecraft:diamond_sword");
 			// 벽 바로 뒤의 플레이어 모양
 			world.getServer().runCommand("/summon minecraft:mannequin 4 100 7");
+			// 방벽 뒤의 크리퍼, 신호기 뒤의 상자
+			world.getServer().runCommand("/fill 0 100 4 0 102 4 minecraft:barrier");
+			world.getServer().runCommand("/setblock 2 100 4 minecraft:beacon");
 			world.getConnection().waitForChunksRender();
 			context.waitTicks(40);
 			world.getServer().runCommand("/particle minecraft:flame -1 102 4 0.3 0.3 0.3 0 40 force");

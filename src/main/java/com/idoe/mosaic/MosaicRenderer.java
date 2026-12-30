@@ -41,13 +41,23 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.client.renderer.state.level.PlayerRenderState;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.VaultBlock;
+import net.minecraft.world.level.block.TrialSpawnerBlock;
+import net.minecraft.world.level.block.SpawnerBlock;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.FenceGateBlock;
+import net.minecraft.world.level.block.FenceBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.BeaconBlock;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /** 대상만 별도 화면에 한 번 더 그려 모양을 얻고, 그 모양대로 모자이크합니다. */
@@ -63,6 +73,9 @@ public final class MosaicRenderer {
 	/** 일부가 가려진 대상과 파티클. 깊이를 비교해 보이는 부분만 처리 */
 	private static final SubmitNodeStorage occludedSubmits = new SubmitNodeStorage();
 	private static final SubmitNodeStorage handSubmits = new SubmitNodeStorage();
+	/** 이름표. 게임이 벽 너머로도 보여 주므로 가림 검사 없이 처리 */
+	private static final SubmitNodeStorage nameSubmits = new SubmitNodeStorage();
+	private static boolean hasNames;
 	private static boolean hasClear;
 	private static boolean hasOccluded;
 
@@ -107,18 +120,25 @@ public final class MosaicRenderer {
 		Vec3 camera = state.cameraRenderState.pos;
 		PoseStack poseStack = new PoseStack();
 
+		if (Config.nameTags) {
+			submitNameTags(mc, state);
+		}
+
 		if (Config.entities) {
 			split(state.entityRenderStates, e -> {
 				double half = e.boundingBoxWidth / 2.0;
 				return visibility(mc, camera, new AABB(e.x - half, e.y, e.z - half,
 						e.x + half, e.y + e.boundingBoxHeight, e.z + half), null);
 			}, storage -> {
-				// 이름표는 모자이크하지 않도록 잠시 비움
+				// 이름표는 따로 처리하므로 몸을 등록할 때는 잠시 비움
 				List<Component> names = new ArrayList<>();
+				List<Component> scores = new ArrayList<>();
 
 				for (EntityRenderState e : state.entityRenderStates) {
 					names.add(e.nameTag);
+					scores.add(e.scoreText);
 					e.nameTag = null;
+					e.scoreText = null;
 				}
 
 				try {
@@ -126,6 +146,7 @@ public final class MosaicRenderer {
 				} finally {
 					for (int i = 0; i < names.size(); i++) {
 						state.entityRenderStates.get(i).nameTag = names.get(i);
+						state.entityRenderStates.get(i).scoreText = scores.get(i);
 					}
 				}
 			});
@@ -139,6 +160,43 @@ public final class MosaicRenderer {
 		if (Config.particles && !state.particlesRenderState.particles.isEmpty()) {
 			state.particlesRenderState.submit(occludedSubmits, state.cameraRenderState);
 			hasOccluded = true;
+		}
+	}
+
+	/** 몸이 가려졌는지와 상관없이, 게임이 그리는 이름표를 따로 등록합니다. */
+	@SuppressWarnings("unchecked")
+	private static void submitNameTags(Minecraft mc, LevelRenderState state) {
+		CameraRenderState camera = state.cameraRenderState;
+
+		for (EntityRenderState e : state.entityRenderStates) {
+			if ((e.nameTag == null && e.scoreText == null) || e.nameTagAttachment == null) {
+				continue;
+			}
+
+			EntityRenderer<?, EntityRenderState> renderer =
+					(EntityRenderer<?, EntityRenderState>) (EntityRenderer<?, ?>) mc.getEntityRenderDispatcher().getRenderer(e);
+			Vec3 pos = new Vec3(e.x, e.y, e.z).add(renderer.getRenderOffset(e));
+
+			// 웅크린 대상의 이름표는 벽 너머로 보이지 않으므로, 가려졌으면 건너뜀
+			if (e.isDiscrete && !isOpen(mc, camera.pos, pos.add(e.nameTagAttachment).add(0, 0.5, 0), null)) {
+				continue;
+			}
+
+			PoseStack poseStack = new PoseStack();
+			poseStack.translate(pos.x - camera.pos.x, pos.y - camera.pos.y, pos.z - camera.pos.z);
+
+			if (e.scoreText != null) {
+				nameSubmits.submitNameTag(poseStack, e.nameTagAttachment, 0, e.scoreText,
+						!e.isDiscrete, e.lightCoords, camera);
+				poseStack.translate(0.0F, 9.0F * 1.15F * 0.025F, 0.0F);
+			}
+
+			if (e.nameTag != null) {
+				nameSubmits.submitNameTag(poseStack, e.nameTagAttachment, 0, e.nameTag,
+						!e.isDiscrete, e.lightCoords, camera);
+			}
+
+			hasNames = true;
 		}
 	}
 
@@ -180,7 +238,7 @@ public final class MosaicRenderer {
 		}
 	}
 
-	/** 카메라에서 상자의 중심과 모서리까지 블록에 막히는지 확인합니다. 유리와 물은 막지 않습니다. */
+	/** 카메라에서 상자의 중심과 모서리까지 블록에 막히는지 확인합니다. */
 	private static Visibility visibility(Minecraft mc, Vec3 camera, AABB box, BlockPos self) {
 		Vec3 c = box.getCenter();
 		double x = box.getXsize() * 0.45;
@@ -190,10 +248,8 @@ public final class MosaicRenderer {
 
 		for (int i = 0; i < 9; i++) {
 			Vec3 to = i == 8 ? c : c.add((i & 1) == 0 ? -x : x, (i & 2) == 0 ? -y : y, (i & 4) == 0 ? -z : z);
-			BlockHitResult hit = mc.level.clip(new ClipContext(camera, to,
-					ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.getCameraEntity()));
 
-			if (hit.getType() == HitResult.Type.MISS || hit.getBlockPos().equals(self)) {
+			if (isOpen(mc, camera, to, self)) {
 				open++;
 			}
 		}
@@ -201,11 +257,41 @@ public final class MosaicRenderer {
 		return open == 0 ? Visibility.HIDDEN : open == 9 ? Visibility.CLEAR : Visibility.PARTIAL;
 	}
 
+	/** 두 점 사이를 시야를 막는 블록 없이 이을 수 있는지 */
+	private static boolean isOpen(Minecraft mc, Vec3 from, Vec3 to, BlockPos self) {
+		CollisionContext context = CollisionContext.of(mc.getCameraEntity());
+		boolean leavesHaveHoles = mc.options.cutoutLeaves().get();
+
+		return BlockGetter.traverseBlocks(from, to, context, (ctx, pos) -> {
+			BlockState block = mc.level.getBlockState(pos);
+
+			if (pos.equals(self) || seeThrough(block, leavesHaveHoles)) {
+				return null;
+			}
+
+			return block.getVisualShape(mc.level, pos, ctx).clip(from, to, pos) == null ? null : Boolean.FALSE;
+		}, _ -> Boolean.TRUE);
+	}
+
+	/** 뒤가 비쳐 보이는 블록. 유리와 물은 게임의 시야 모양이 원래 비어 있어 여기에 없어도 통과합니다. */
+	private static boolean seeThrough(BlockState block, boolean leavesHaveHoles) {
+		Block type = block.getBlock();
+
+		return block.getRenderShape() == RenderShape.INVISIBLE // 방벽, 빛 블록 등
+				|| type instanceof BeaconBlock
+				|| type instanceof SpawnerBlock
+				|| type instanceof TrialSpawnerBlock
+				|| type instanceof VaultBlock
+				|| type instanceof FenceBlock
+				|| type instanceof FenceGateBlock
+				|| (leavesHaveHoles && type instanceof LeavesBlock);
+	}
+
 	/** 월드를 그린 직후(손과 HUD를 그리기 전)에 호출됩니다. */
 	public static void renderWorld() {
 		Minecraft mc = Minecraft.getInstance();
 
-		if (!hasClear && !hasOccluded) {
+		if (!hasClear && !hasOccluded && !hasNames) {
 			return;
 		}
 
@@ -216,12 +302,17 @@ public final class MosaicRenderer {
 		try {
 			if (hasOccluded) {
 				hasOccluded = false;
-				mosaic(occludedSubmits, occludedPipeline);
+				mosaic(occludedSubmits, occludedPipeline, false);
 			}
 
 			if (hasClear) {
 				hasClear = false;
-				mosaic(clearSubmits, worldPipeline);
+				mosaic(clearSubmits, worldPipeline, false);
+			}
+
+			if (hasNames) {
+				hasNames = false;
+				mosaic(nameSubmits, worldPipeline, true);
 			}
 		} finally {
 			modelView.popMatrix();
@@ -258,22 +349,26 @@ public final class MosaicRenderer {
 
 			IrisHand.submit(() -> gameRenderer.firstPersonHandsAndItemsRenderer.submitHandsWithItems(
 					camera.cameraEntityPartialTicks, poseStack, handSubmits, player, player.firstPersonHandsAndItems));
-			mosaic(handSubmits, worldPipeline);
+			mosaic(handSubmits, worldPipeline, false);
 		} finally {
 			modelView.popMatrix();
 		}
 	}
 
 	/** 대상을 마스크에 그린 뒤 그 모양대로 화면을 모자이크합니다. */
-	private static void mosaic(SubmitNodeStorage submits, RenderPipeline pipeline) {
+	private static void mosaic(SubmitNodeStorage submits, RenderPipeline pipeline, boolean keepNames) {
 		Minecraft mc = Minecraft.getInstance();
 		RenderTarget main = mc.gameRenderer.mainRenderTarget();
 		resize(main);
 
-		// 그림자, 이름표, 외곽선은 모자이크 대상에서 제외
+		// 그림자, 외곽선, (이름표 전용이 아니면) 이름표는 모자이크 대상에서 제외
 		for (SubmitNodeCollection collection : submits.getSubmitsPerOrder().values()) {
 			collection.shadows.clear();
-			collection.nameTags.clear();
+
+			if (!keepNames) {
+				collection.nameTags.clear();
+			}
+
 			collection.shapeOutlines.clear();
 			collection.outline.clear();
 		}
