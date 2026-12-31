@@ -57,9 +57,10 @@ public class MosaicScreen extends Screen {
 		}).bounds(x, y + 162, WIDTH / 2 - 2, 20).build());
 		addToggle(right, y + 162, "self", () -> Config.self, value -> Config.self = value);
 
+		addToggle(x, y + 186, "sleeping_only", () -> Config.sleepingOnly, value -> Config.sleepingOnly = value);
 		addRenderableWidget(Button.builder(Component.translatable("entity_mosaic.entities.open"),
 				_ -> minecraft.gui.setScreen(new EntityScreen(this)))
-				.bounds(x, y + 186, WIDTH, 20).build());
+				.bounds(right, y + 186, WIDTH / 2 - 2, 20).build());
 
 		addRenderableWidget(Button.builder(Component.translatable("gui.done"), _ -> onClose())
 				.bounds(x, y + 210, WIDTH, 20).build());

@@ -43,6 +43,10 @@ import net.minecraft.client.renderer.SubmitNodeCollection;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
@@ -348,10 +352,15 @@ public final class MosaicRenderer {
 	private static boolean selected(EntityRenderState e) {
 		// 자기 자신은 클릭할 수 없으므로 항상 설정을 따름
 		if (self(e)) {
-			return Config.enabled && Config.entities && Config.self;
+			return Config.enabled && Config.entities && Config.self && poseAllowed(e);
 		}
 
-		return (Config.enabled && Config.entities && enabledEntity(e)) ^ marked(e);
+		return (Config.enabled && Config.entities && enabledEntity(e) && poseAllowed(e)) ^ marked(e);
+	}
+
+	/** "자는 플레이어만"이 켜져 있으면 플레이어 모양(플레이어, 마네킹)은 자는 자세만 */
+	private static boolean poseAllowed(EntityRenderState e) {
+		return !Config.sleepingOnly || !(e instanceof AvatarRenderState avatar) || avatar.hasPose(Pose.SLEEPING);
 	}
 
 	/** 이름표는 엔티티 목록과 상관없지만, 클릭으로 뒤집은 대상은 몸을 따라감 */
@@ -471,6 +480,11 @@ public final class MosaicRenderer {
 	private static AABB bounds(Minecraft mc, EntityRenderState e) {
 		Vec3 pos = new Vec3(e.x, e.y, e.z);
 
+		// 누운 모델은 작은 히트박스보다 훨씬 길어서, 몸이 놓인 범위를 따로 계산
+		if (e instanceof LivingEntityRenderState living && living.hasPose(Pose.SLEEPING)) {
+			return sleepingBounds(pos, living.bedOrientation);
+		}
+
 		// 움직이지 않는 대상(그림, 액자 등)은 위치가 정확히 일치하므로 실제 상자를 사용
 		for (Entity entity : mc.level.getEntities((Entity) null, new AABB(pos, pos).inflate(0.5), _ -> true)) {
 			if (entity.position().distanceToSqr(pos) < 1.0E-4) {
@@ -480,6 +494,17 @@ public final class MosaicRenderer {
 
 		double half = e.boundingBoxWidth / 2.0;
 		return new AABB(e.x - half, e.y, e.z - half, e.x + half, e.y + e.boundingBoxHeight, e.z + half);
+	}
+
+	/** 머리는 침대 머리 쪽, 몸은 반대쪽으로 뻗음. 침대가 없으면 방향을 몰라 사방으로 넓게 잡음 */
+	private static AABB sleepingBounds(Vec3 pos, Direction bed) {
+		if (bed == null) {
+			return new AABB(pos, pos.add(0, 0.5, 0)).inflate(1.6, 0, 1.6);
+		}
+
+		Vec3 head = pos.add(bed.getStepX() * 0.5, 0, bed.getStepZ() * 0.5);
+		Vec3 feet = pos.add(-bed.getStepX() * 1.6, 0.5, -bed.getStepZ() * 1.6);
+		return new AABB(head, feet).inflate(bed.getStepX() == 0 ? 0.4 : 0, 0, bed.getStepZ() == 0 ? 0.4 : 0);
 	}
 
 	/** 카메라에서 상자의 중심과 모서리까지 블록에 막히는지 확인합니다. */

@@ -202,6 +202,37 @@ public class MosaicTest implements FabricClientGameTest {
 			world.getServer().runCommand("/tp @a 0 100 2.5 0 14");
 			context.waitTicks(20);
 			context.takeScreenshot("reveal-reset");
+			// 자는 플레이어만: 서 있는 마네킹은 선명, 누운 마네킹은 모자이크
+			world.getServer().runCommand("/summon minecraft:mannequin -1.5 100 -6 {pose:\"sleeping\"}");
+			world.getServer().runCommand("/summon minecraft:mannequin 1.5 100 -5");
+			world.getServer().runCommand("/tp @a 0 100 -1 180 20");
+			context.waitTicks(30);
+			context.takeScreenshot("sleep-option-off");
+			context.runOnClient(_ -> Config.sleepingOnly = true);
+			context.waitTicks(5);
+			context.takeScreenshot("sleep-option-on");
+			context.runOnClient(client -> client.gui.setScreen(new MosaicScreen()));
+			context.waitTicks(3);
+			context.takeScreenshot("sleep-menu");
+			context.runOnClient(client -> client.gui.setScreen(null));
+			// 침대에서 실제로 자는 자기 자신
+			world.getServer().runCommand("/time set midnight");
+			world.getServer().runCommand("/fill -2 99 -42 2 99 -36 minecraft:stone");
+			world.getServer().runCommand("/setblock 0 100 -39 minecraft:red_bed[facing=north,part=foot]");
+			world.getServer().runCommand("/setblock 0 100 -40 minecraft:red_bed[facing=north,part=head]");
+			world.getServer().runCommand("/tp @a 0.5 100 -37.5 180 40");
+			context.waitTicks(40);
+			context.getInput().pressKey(options -> options.keyUse);
+			context.waitTicks(10);
+			context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+			context.waitTicks(20);
+			context.takeScreenshot("bed-sleeping");
+			context.runOnClient(client -> {
+				Config.sleepingOnly = false;
+				client.options.setCameraType(CameraType.FIRST_PERSON);
+				client.gui.setScreen(null);
+			});
+			world.getServer().runCommand("/time set noon");
 			world.getServer().runCommand("/tp @a 0 100 0 0 10");
 			context.waitTicks(20);
 			context.runOnClient(_ -> Config.enabled = false);
