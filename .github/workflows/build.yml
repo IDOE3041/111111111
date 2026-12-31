@@ -16,15 +16,18 @@ jobs:
       - run: ./gradlew build -x runClientGameTest
       - name: javap
         run: |
-          J=$(find ~/.gradle -name "minecraft-merged-deobf-26.3.jar" | head -1); R=$(find ~/.gradle -name "renderpearl*.jar" | head -1); CP="$J:$R"; echo "JAR=$CP"
-          javap -p -classpath "$CP" com.mojang.renderpearl.api.commands.CommandEncoder com.mojang.renderpearl.api.buffers.GpuBuffer com.mojang.renderpearl.api.buffers.GpuBufferSlice
-          javap -p -c -classpath "$CP" net.minecraft.client.Screenshot | grep -E "invoke|public|static" | head -60
-          javap -p -classpath "$CP" net.minecraft.client.renderer.entity.EntityRenderer | grep -i renderstate
-          javap -p -classpath "$CP" net.minecraft.world.entity.LivingEntity | grep -iE "swing"
-          javap -p -classpath "$CP" net.minecraft.client.player.LocalPlayer | grep -iE "swing"
-          javap -p -classpath "$CP" net.minecraft.client.Minecraft | grep -iE "startUseItem|rightClickDelay"
+          set +e +o pipefail
+          J=$(find ~/.gradle -name "minecraft-merged-deobf-26.3.jar" | head -1); CP="$J"; echo "JAR=$CP"
+          javap -p -c -classpath "$CP" net.minecraft.client.Minecraft > /tmp/mc.txt
+          awk '/private void startUseItem\(\);/{f=1} f{print} f&&/^$/{exit}' /tmp/mc.txt | grep -E "invoke|field" 
+          echo ---- LivingEntity
+          javap -p -c -classpath "$CP" net.minecraft.world.entity.LivingEntity > /tmp/le.txt
+          awk '/public boolean swing\(net/{f=1} f{print} f&&/^$/{exit}' /tmp/le.txt
+          echo ---- LocalPlayer
+          javap -p -c -classpath "$CP" net.minecraft.client.player.LocalPlayer | grep -iE -B3 -A3 "swing" | head -60
           javap -p -classpath "$CP" net.minecraft.world.entity.player.Player | grep -i interactionRange
           javap -p -classpath "$CP" net.minecraft.world.level.block.ChestBlock | grep -iE "Connected|TYPE|FACING"
+          javap -p -classpath "$CP" 'net.minecraft.world.entity.LivingEntity$SwingDescription' net.minecraft.world.item.component.SwingAnimation
           exit 1
       - uses: actions/upload-artifact@v7
         with:
