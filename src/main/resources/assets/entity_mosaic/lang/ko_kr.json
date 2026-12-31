@@ -23,5 +23,5 @@
   "entity_mosaic.click.off": "클릭 모드: 끔",
   "entity_mosaic.click.on": "클릭 모드: 켬",
   "key.entity_mosaic.click": "클릭 모드 켜기/끄기",
-  "entity_mosaic.target.sleeping_only": "자는 플레이어만: %s"
+  "entity_mosaic.target.sleeping_only": "자는 대상만: %s"
 }
