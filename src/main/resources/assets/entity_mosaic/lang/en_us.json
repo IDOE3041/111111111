@@ -19,5 +19,6 @@
   "entity_mosaic.target.chests": "Chests: %s",
   "entity_mosaic.target.signs": "Signs: %s",
   "entity_mosaic.target.other_blocks": "Other blocks: %s",
-  "entity_mosaic.reveal": "Right-click reveal: %s"
+  "entity_mosaic.reveal": "Click reveal: %s",
+  "entity_mosaic.target.self": "Myself: %s"
 }

@@ -7,6 +7,8 @@ import com.idoe.mosaic.Config;
 import com.idoe.mosaic.EntityScreen;
 import com.idoe.mosaic.MosaicScreen;
 import com.idoe.mosaic.Reveal;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.CameraType;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.loader.api.FabricLoader;
@@ -118,6 +120,27 @@ public class MosaicTest implements FabricClientGameTest {
 			context.takeScreenshot("click-swing");
 			context.waitTicks(10);
 			context.takeScreenshot("click-after");
+			// N으로 껐다 켜면 초기화
+			context.getInput().pressKey(InputConstants.KEY_N);
+			context.waitTicks(5);
+			context.getInput().pressKey(InputConstants.KEY_N);
+			context.waitTicks(20);
+			context.takeScreenshot("n-reset");
+			// 3인칭의 자기 자신
+			world.getServer().runCommand("/tp @a 0 100 0 0 15");
+			context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
+			context.waitTicks(20);
+			context.takeScreenshot("self-on");
+			context.runOnClient(_ -> {
+				Config.self = false;
+				Config.disabledEntities.clear();
+			});
+			context.waitTicks(5);
+			context.takeScreenshot("self-off");
+			context.runOnClient(client -> {
+				Config.self = true;
+				client.options.setCameraType(CameraType.FIRST_PERSON);
+			});
 			// 표지판
 			world.getServer().runCommand("/tp @a -0.5 100 1.5 0 21");
 			context.waitTicks(20);

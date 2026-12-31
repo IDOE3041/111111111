@@ -338,6 +338,13 @@ public final class MosaicRenderer {
 	}
 
 	private static boolean selected(EntityRenderState e) {
+		LocalPlayer player = Minecraft.getInstance().player;
+
+		// 자기 자신은 엔티티 목록의 "플레이어"와 상관없이 따로 정함
+		if (player != null && player.getUUID().equals(((EntityId) e).entityMosaic$id())) {
+			return Config.self;
+		}
+
 		return !Config.disabledEntities.contains(BuiltInRegistries.ENTITY_TYPE.getKey(e.entityType).toString())
 				&& !Reveal.isRevealed(((EntityId) e).entityMosaic$id());
 	}

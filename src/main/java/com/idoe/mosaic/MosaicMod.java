@@ -37,6 +37,7 @@ public class MosaicMod implements ClientModInitializer {
 
 			while (toggle.consumeClick()) {
 				Config.enabled = !Config.enabled;
+				Reveal.clear();
 				Config.save();
 
 				if (client.player != null) {

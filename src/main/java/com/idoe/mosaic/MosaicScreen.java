@@ -30,6 +30,7 @@ public class MosaicScreen extends Screen {
 
 		addRenderableWidget(Button.builder(enabledText(), button -> {
 			Config.enabled = !Config.enabled;
+			Reveal.clear();
 			button.setMessage(enabledText());
 		}).bounds(x, y + 18, WIDTH, 20).build());
 
@@ -56,7 +57,8 @@ public class MosaicScreen extends Screen {
 			}
 
 			button.setMessage(revealText());
-		}).bounds(x, y + 162, WIDTH, 20).build());
+		}).bounds(x, y + 162, WIDTH / 2 - 2, 20).build());
+		addToggle(right, y + 162, "self", () -> Config.self, value -> Config.self = value);
 
 		addRenderableWidget(Button.builder(Component.translatable("entity_mosaic.entities.open"),
 				_ -> minecraft.gui.setScreen(new EntityScreen(this)))

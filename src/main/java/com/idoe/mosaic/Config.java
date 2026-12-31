@@ -21,6 +21,8 @@ public final class Config {
 	public static boolean particles = true;
 	public static boolean hand = true;
 	public static boolean nameTags = true;
+	/** 3인칭(F5)에서 보이는 자기 자신 */
+	public static boolean self = true;
 	public static boolean black = false;
 	/** 우클릭으로 모자이크 풀기 */
 	public static boolean clickReveal = false;
@@ -65,6 +67,8 @@ public final class Config {
 
 		clickReveal = Boolean.parseBoolean(p.getProperty("clickReveal", "false"));
 
+		self = Boolean.parseBoolean(p.getProperty("self", "true"));
+
 		try {
 			size = Math.clamp(Integer.parseInt(p.getProperty("size", "12").trim()), 2, 128);
 		} catch (NumberFormatException e) {
@@ -87,6 +91,7 @@ public final class Config {
 		p.setProperty("black", Boolean.toString(black));
 		p.setProperty("disabledEntities", String.join(",", disabledEntities));
 		p.setProperty("clickReveal", Boolean.toString(clickReveal));
+		p.setProperty("self", Boolean.toString(self));
 		p.setProperty("size", Integer.toString(size));
 
 		try (Writer w = Files.newBufferedWriter(FILE)) {
