@@ -6,6 +6,7 @@ import java.nio.file.Path;
 import com.idoe.mosaic.Config;
 import com.idoe.mosaic.EntityScreen;
 import com.idoe.mosaic.MosaicScreen;
+import com.idoe.mosaic.Reveal;
 
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.loader.api.FabricLoader;
@@ -102,6 +103,38 @@ public class MosaicTest implements FabricClientGameTest {
 			context.waitTicks(3);
 			context.takeScreenshot("signs-off");
 			context.runOnClient(_ -> Config.signs = true);
+			context.runOnClient(_ -> Config.clickReveal = true);
+			// 크리퍼 머리 위 허공을 우클릭: 풀리면 안 됨
+			world.getServer().runCommand("/tp @a 0 100 2.5 0 -6");
+			context.waitTicks(20);
+			context.getInput().pressKey(options -> options.keyUse);
+			context.waitTicks(10);
+			context.takeScreenshot("click-miss");
+			world.getServer().runCommand("/tp @a 0 100 2.5 0 14");
+			context.waitTicks(20);
+			context.takeScreenshot("click-before");
+			context.getInput().pressKey(options -> options.keyUse);
+			context.waitTicks(2);
+			context.takeScreenshot("click-swing");
+			context.waitTicks(10);
+			context.takeScreenshot("click-after");
+			// 표지판
+			world.getServer().runCommand("/tp @a -0.5 100 1.5 0 21");
+			context.waitTicks(20);
+			context.takeScreenshot("sign-before");
+			context.getInput().pressKey(options -> options.keyUse);
+			context.waitTicks(10);
+			context.takeScreenshot("sign-after");
+			// 끄면 다시 모자이크
+			context.runOnClient(_ -> {
+				Config.clickReveal = false;
+				Reveal.clear();
+			});
+			world.getServer().runCommand("/tp @a 0 100 2.5 0 14");
+			context.waitTicks(20);
+			context.takeScreenshot("reveal-reset");
+			world.getServer().runCommand("/tp @a 0 100 0 0 10");
+			context.waitTicks(20);
 			context.runOnClient(_ -> Config.enabled = false);
 			context.waitTicks(3);
 			context.takeScreenshot("iris-off");

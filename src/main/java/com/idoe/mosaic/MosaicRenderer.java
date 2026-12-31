@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.UUID;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -27,9 +28,14 @@ import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
+import org.joml.Vector3f;
 import org.joml.Vector4f;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -84,6 +90,12 @@ public final class MosaicRenderer {
 	private static boolean hasNames;
 	private static boolean hasClear;
 	private static boolean hasOccluded;
+
+	private record Pick(SubmitNodeStorage storage, UUID entity, BlockPos block, double distance) { }
+
+	private static final int MAX_PICKS = 8;
+	private static final List<SubmitNodeStorage> pickStorages = new ArrayList<>();
+	private static final List<Pick> picks = new ArrayList<>();
 
 	private enum Visibility { HIDDEN, PARTIAL, CLEAR }
 
@@ -172,19 +184,177 @@ public final class MosaicRenderer {
 						: Visibility.HIDDEN,
 				storage -> accessor.entityMosaic$submitBlockEntities(poseStack, state, storage));
 
+		if (Config.clickReveal) {
+			submitPicks(mc, levelRenderer, state);
+		}
+
 		if (Config.particles && !state.particlesRenderState.particles.isEmpty()) {
 			state.particlesRenderState.submit(occludedSubmits, state.cameraRenderState);
 			hasOccluded = true;
 		}
 	}
 
+	/**
+	 * 조준점 근처의 대상을 하나씩 따로 등록합니다. 나중에 마스크의 가운데 픽셀을 읽어,
+	 * 히트박스가 아니라 실제로 그려진 모델 위에 조준점이 있는지 확인합니다.
+	 */
+	private static void submitPicks(Minecraft mc, LevelRenderer levelRenderer, LevelRenderState state) {
+		picks.clear();
+		LocalPlayer player = mc.player;
+
+		if (player == null) {
+			return;
+		}
+
+		LevelRendererAccessor accessor = (LevelRendererAccessor) levelRenderer;
+		Vec3 camera = state.cameraRenderState.pos;
+		Vector3f forward = state.cameraRenderState.viewRotationMatrix.invert(new Matrix4f())
+				.transformDirection(new Vector3f(0, 0, -1)).normalize();
+		Vec3 look = new Vec3(forward.x, forward.y, forward.z);
+		Vec3 end = camera.add(look.scale(16));
+		PoseStack poseStack = new PoseStack();
+
+		if (Config.entities) {
+			List<EntityRenderState> original = new ArrayList<>(state.entityRenderStates);
+
+			for (EntityRenderState e : original) {
+				UUID id = ((EntityId) e).entityMosaic$id();
+				AABB box = bounds(mc, e);
+
+				if (id == null || id.equals(player.getUUID()) || !selected(e) || picks.size() >= MAX_PICKS
+						|| !player.isWithinEntityInteractionRange(box, 0.0)) {
+					continue;
+				}
+
+				// 모델은 히트박스 밖으로 나올 수 있어 넉넉하게 후보를 고름
+				Double distance = aimDistance(mc, camera, look, end, box, null);
+
+				if (distance == null) {
+					continue;
+				}
+
+				Vec3 name = e.nameTagAttachment;
+				Component nameTag = e.nameTag;
+				Component score = e.scoreText;
+				e.nameTag = null;
+				e.scoreText = null;
+
+				try {
+					state.entityRenderStates.clear();
+					state.entityRenderStates.add(e);
+					SubmitNodeStorage storage = pickStorage(picks.size());
+					accessor.entityMosaic$submitEntities(poseStack, state, storage);
+					picks.add(new Pick(storage, id, null, distance));
+				} finally {
+					e.nameTag = nameTag;
+					e.scoreText = score;
+					state.entityRenderStates.clear();
+					state.entityRenderStates.addAll(original);
+				}
+			}
+		}
+
+		List<BlockEntityRenderState> original = new ArrayList<>(state.blockEntityRenderStates);
+
+		for (BlockEntityRenderState b : original) {
+			AABB box = new AABB(b.blockPos);
+
+			if (!selected(b) || picks.size() >= MAX_PICKS || !player.isWithinBlockInteractionRange(b.blockPos, 0.0)) {
+				continue;
+			}
+
+			Double distance = aimDistance(mc, camera, look, end, box, b.blockPos);
+
+			if (distance == null) {
+				continue;
+			}
+
+			try {
+				state.blockEntityRenderStates.clear();
+				state.blockEntityRenderStates.add(b);
+				SubmitNodeStorage storage = pickStorage(picks.size());
+				accessor.entityMosaic$submitBlockEntities(poseStack, state, storage);
+				picks.add(new Pick(storage, null, b.blockPos.immutable(), distance));
+			} finally {
+				state.blockEntityRenderStates.clear();
+				state.blockEntityRenderStates.addAll(original);
+			}
+		}
+	}
+
+	/** 조준선이 대상 근처를 지나고 벽에 막히지 않으면 대상까지의 거리, 아니면 null */
+	private static Double aimDistance(Minecraft mc, Vec3 camera, Vec3 look, Vec3 end, AABB box, BlockPos self) {
+		if (!box.inflate(1.0).contains(camera) && box.inflate(1.0).clip(camera, end).isEmpty()) {
+			return null;
+		}
+
+		double distance = box.clip(camera, end).map(camera::distanceTo)
+				.orElseGet(() -> Math.max(0, box.getCenter().subtract(camera).dot(look)));
+		Vec3 point = camera.add(look.scale(Math.max(0, distance - 0.05)));
+		return isOpen(mc, camera, point, self) ? distance : null;
+	}
+
+	private static SubmitNodeStorage pickStorage(int index) {
+		while (pickStorages.size() <= index) {
+			pickStorages.add(new SubmitNodeStorage());
+		}
+
+		return pickStorages.get(index);
+	}
+
+	/** 후보마다 마스크를 그리고 가운데 픽셀을 읽습니다. 결과는 몇 프레임 뒤에 도착합니다. */
+	private static void renderPicks(RenderTarget main) {
+		if (picks.isEmpty()) {
+			Reveal.aim(null);
+			return;
+		}
+
+		resize(main);
+		Reveal.Target[] best = new Reveal.Target[1];
+		int[] remaining = {picks.size()};
+
+		for (Pick pick : picks) {
+			renderMask(pick.storage(), false);
+			GpuBuffer buffer = RenderSystem.getDevice().createBuffer(() -> "entity_mosaic pick",
+					GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST, 4L);
+			RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(mask.getColorTexture(), buffer, 0L, () -> {
+				try (var view = buffer.map(true, false)) {
+					boolean drawn = (view.data().get(3) & 0xFF) > 12;
+
+					if (drawn && (best[0] == null || pick.distance() < best[0].distance())) {
+						best[0] = new Reveal.Target(pick.entity(), pick.block(), pick.distance(), System.nanoTime());
+					}
+				} finally {
+					buffer.close();
+
+					if (--remaining[0] == 0) {
+						Reveal.aim(best[0]);
+					}
+				}
+			}, 0, main.width / 2, main.height / 2, 1, 1);
+		}
+
+		picks.clear();
+	}
+
 	private static boolean selected(EntityRenderState e) {
-		return !Config.disabledEntities.contains(BuiltInRegistries.ENTITY_TYPE.getKey(e.entityType).toString());
+		return !Config.disabledEntities.contains(BuiltInRegistries.ENTITY_TYPE.getKey(e.entityType).toString())
+				&& !Reveal.isRevealed(((EntityId) e).entityMosaic$id());
 	}
 
 	/** 블록 엔티티는 상자, 표지판, 그 밖의 블록으로 나눠 켜고 끔 */
 	private static boolean selected(BlockEntityRenderState b) {
-		String id = BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(b.blockEntityType).getPath();
+		return !Reveal.isRevealed(b.blockPos) && enabledType(b.blockEntityType);
+	}
+
+	/** 게임이 조준한 블록이 지금 모자이크 중인 블록 엔티티인지 */
+	static boolean isMosaicBlock(Level level, BlockPos pos) {
+		BlockEntity block = level.getBlockEntity(pos);
+		return block != null && enabledType(block.getType()) && !Reveal.isRevealed(pos);
+	}
+
+	private static boolean enabledType(BlockEntityType<?> type) {
+		String id = BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(type).getPath();
 
 		if (id.endsWith("chest")) {
 			return Config.chests;
@@ -203,7 +373,8 @@ public final class MosaicRenderer {
 		CameraRenderState camera = state.cameraRenderState;
 
 		for (EntityRenderState e : state.entityRenderStates) {
-			if ((e.nameTag == null && e.scoreText == null) || e.nameTagAttachment == null) {
+			if ((e.nameTag == null && e.scoreText == null) || e.nameTagAttachment == null
+					|| Reveal.isRevealed(((EntityId) e).entityMosaic$id())) {
 				continue;
 			}
 
@@ -370,7 +541,11 @@ public final class MosaicRenderer {
 	public static void renderWorld() {
 		Minecraft mc = Minecraft.getInstance();
 
-		if (!hasClear && !hasOccluded && !hasNames) {
+		if (Config.clickReveal && !Config.enabled) {
+			Reveal.aim(null);
+		}
+
+		if (!hasClear && !hasOccluded && !hasNames && !(Config.clickReveal && Config.enabled)) {
 			return;
 		}
 
@@ -379,6 +554,10 @@ public final class MosaicRenderer {
 		modelView.mul(mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState.viewRotationMatrix);
 
 		try {
+			if (Config.clickReveal && Config.enabled) {
+				renderPicks(mc.gameRenderer.mainRenderTarget());
+			}
+
 			if (hasOccluded) {
 				hasOccluded = false;
 				mosaic(occludedSubmits, occludedPipeline, false);
@@ -441,6 +620,17 @@ public final class MosaicRenderer {
 		RenderTarget main = mc.gameRenderer.mainRenderTarget();
 		resize(main);
 
+		renderMask(submits, keepNames);
+
+		// 가림 검사는 반투명 블록이 빠진 깊이를 사용
+		boolean useOpaque = hasOpaque && pipeline == occludedPipeline
+				&& opaque.width == main.width && opaque.height == main.height;
+		composite(main, pipeline, useOpaque ? opaque : main);
+	}
+
+	private static void renderMask(SubmitNodeStorage submits, boolean keepNames) {
+		Minecraft mc = Minecraft.getInstance();
+
 		// 그림자, 외곽선, (이름표 전용이 아니면) 이름표는 모자이크 대상에서 제외
 		for (SubmitNodeCollection collection : submits.getSubmitsPerOrder().values()) {
 			collection.shadows.clear();
@@ -463,11 +653,6 @@ public final class MosaicRenderer {
 				FeatureRenderDispatcher.renderAllFeatures(pass, frame);
 			}
 		}
-
-		// 가림 검사는 반투명 블록이 빠진 깊이를 사용
-		boolean useOpaque = hasOpaque && pipeline == occludedPipeline
-				&& opaque.width == main.width && opaque.height == main.height;
-		composite(main, pipeline, useOpaque ? opaque : main);
 	}
 
 	private static void resize(RenderTarget main) {

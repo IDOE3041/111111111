@@ -29,6 +29,8 @@ public class MosaicMod implements ClientModInitializer {
 				new KeyMapping("key.entity_mosaic.settings", InputConstants.KEY_B, category));
 
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
+			Reveal.tick(client);
+
 			while (settings.consumeClick()) {
 				client.gui.setScreen(new MosaicScreen());
 			}

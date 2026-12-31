@@ -6,7 +6,10 @@
     "GameRendererAccessor",
     "GameRendererMixin",
     "LevelRendererAccessor",
-    "LevelRendererMixin"
+    "LevelRendererMixin",
+    "EntityRenderStateMixin",
+    "EntityRendererMixin",
+    "MinecraftMixin"
   ],
   "injectors": {
     "defaultRequire": 1

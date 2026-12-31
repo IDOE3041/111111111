@@ -14,21 +14,6 @@ jobs:
           java-version: '25'
           distribution: 'microsoft'
       - run: ./gradlew build -x runClientGameTest
-      - name: javap
-        run: |
-          set +e +o pipefail
-          J=$(find ~/.gradle -name "minecraft-merged-deobf-26.3.jar" | head -1); CP="$J"; echo "JAR=$CP"
-          javap -p -c -classpath "$CP" net.minecraft.client.Minecraft > /tmp/mc.txt
-          awk '/private void startUseItem\(\);/{f=1} f{print} f&&/^$/{exit}' /tmp/mc.txt | grep -E "invoke|field" 
-          echo ---- LivingEntity
-          javap -p -c -classpath "$CP" net.minecraft.world.entity.LivingEntity > /tmp/le.txt
-          awk '/public boolean swing\(net/{f=1} f{print} f&&/^$/{exit}' /tmp/le.txt
-          echo ---- LocalPlayer
-          javap -p -c -classpath "$CP" net.minecraft.client.player.LocalPlayer | grep -iE -B3 -A3 "swing" | head -60
-          javap -p -classpath "$CP" net.minecraft.world.entity.player.Player | grep -i interactionRange
-          javap -p -classpath "$CP" net.minecraft.world.level.block.ChestBlock | grep -iE "Connected|TYPE|FACING"
-          javap -p -classpath "$CP" 'net.minecraft.world.entity.LivingEntity$SwingDescription' net.minecraft.world.item.component.SwingAnimation
-          exit 1
       - uses: actions/upload-artifact@v7
         with:
           name: entity-mosaic

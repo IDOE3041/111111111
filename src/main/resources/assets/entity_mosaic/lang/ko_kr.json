@@ -18,5 +18,6 @@
   "entity_mosaic.target.name_tags": "이름표: %s",
   "entity_mosaic.target.chests": "상자: %s",
   "entity_mosaic.target.signs": "표지판: %s",
-  "entity_mosaic.target.other_blocks": "기타 블록: %s"
+  "entity_mosaic.target.other_blocks": "기타 블록: %s",
+  "entity_mosaic.reveal": "우클릭 해제: %s"
 }

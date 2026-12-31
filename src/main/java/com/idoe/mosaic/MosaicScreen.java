@@ -24,7 +24,7 @@ public class MosaicScreen extends Screen {
 	protected void init() {
 		// 화면 가운데의 대상이 보이도록 왼쪽에 배치
 		int x = 10;
-		int y = 20;
+		int y = 6;
 
 		addRenderableWidget(new StringWidget(x, y, WIDTH, 12, title, font));
 
@@ -48,12 +48,22 @@ public class MosaicScreen extends Screen {
 		addToggle(x, y + 138, "signs", () -> Config.signs, value -> Config.signs = value);
 		addToggle(right, y + 138, "other_blocks", () -> Config.otherBlocks, value -> Config.otherBlocks = value);
 
+		addRenderableWidget(Button.builder(revealText(), button -> {
+			Config.clickReveal = !Config.clickReveal;
+
+			if (!Config.clickReveal) {
+				Reveal.clear();
+			}
+
+			button.setMessage(revealText());
+		}).bounds(x, y + 162, WIDTH, 20).build());
+
 		addRenderableWidget(Button.builder(Component.translatable("entity_mosaic.entities.open"),
 				_ -> minecraft.gui.setScreen(new EntityScreen(this)))
-				.bounds(x, y + 168, WIDTH, 20).build());
+				.bounds(x, y + 186, WIDTH, 20).build());
 
 		addRenderableWidget(Button.builder(Component.translatable("gui.done"), _ -> onClose())
-				.bounds(x, y + 192, WIDTH, 20).build());
+				.bounds(x, y + 210, WIDTH, 20).build());
 	}
 
 	/** 손, 파티클 등 종류별 켜기/끄기 버튼 */
@@ -65,6 +75,10 @@ public class MosaicScreen extends Screen {
 			set.accept(!get.getAsBoolean());
 			button.setMessage(text.get());
 		}).bounds(x, y, WIDTH / 2 - 2, 20).build());
+	}
+
+	private static Component revealText() {
+		return Component.translatable("entity_mosaic.reveal", CommonComponents.optionStatus(Config.clickReveal));
 	}
 
 	private static Component enabledText() {
