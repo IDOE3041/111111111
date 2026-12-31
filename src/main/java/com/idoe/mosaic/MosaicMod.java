@@ -28,11 +28,25 @@ public class MosaicMod implements ClientModInitializer {
 		KeyMapping settings = KeyMappingHelper.registerKeyMapping(
 				new KeyMapping("key.entity_mosaic.settings", InputConstants.KEY_B, category));
 
+		KeyMapping click = KeyMappingHelper.registerKeyMapping(
+				new KeyMapping("key.entity_mosaic.click", InputConstants.KEY_M, category));
+
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			Reveal.tick(client);
 
 			while (settings.consumeClick()) {
 				client.gui.setScreen(new MosaicScreen());
+			}
+
+			while (click.consumeClick()) {
+				Config.clickMode = !Config.clickMode;
+				Reveal.clear();
+				Config.save();
+
+				if (client.player != null) {
+					client.player.sendOverlayMessage(
+							Component.translatable(Config.clickMode ? "entity_mosaic.click.on" : "entity_mosaic.click.off"));
+				}
 			}
 
 			while (toggle.consumeClick()) {

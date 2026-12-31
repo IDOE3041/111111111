@@ -130,7 +130,7 @@ public final class MosaicRenderer {
 	public static void submit(LevelRenderer levelRenderer, LevelRenderState state) {
 		Minecraft mc = Minecraft.getInstance();
 
-		if (!Config.enabled || mc.level == null || mc.getCameraEntity() == null) {
+		if (!(Config.enabled || Config.clickMode) || mc.level == null || mc.getCameraEntity() == null) {
 			return;
 		}
 
@@ -143,40 +143,39 @@ public final class MosaicRenderer {
 		}
 
 		// 끈 엔티티, 블록, 손이 켠 대상 앞에 서 있을 수 있으면, 모든 대상을 깊이 비교로 처리해 덮지 않음
-		boolean keepFront = !Config.entities
+		boolean keepFront = !Config.enabled
+				|| !Config.entities
 				|| !Config.hand // Iris는 손을 월드 처리 전에 그림
 				|| state.blockEntityRenderStates.stream().anyMatch(b -> !selected(b))
 				|| state.entityRenderStates.stream().anyMatch(e -> !selected(e));
 
-		if (Config.entities) {
-			split(state.entityRenderStates, e -> {
-				if (!selected(e)) {
-					return Visibility.HIDDEN;
-				}
+		split(state.entityRenderStates, e -> {
+			if (!selected(e)) {
+				return Visibility.HIDDEN;
+			}
 
-				return front(visibility(mc, camera, bounds(mc, e), null), keepFront);
-			}, storage -> {
-				// 이름표는 따로 처리하므로 몸을 등록할 때는 잠시 비움
-				List<Component> names = new ArrayList<>();
-				List<Component> scores = new ArrayList<>();
+			return front(visibility(mc, camera, bounds(mc, e), null), keepFront);
+		}, storage -> {
+			// 이름표는 따로 처리하므로 몸을 등록할 때는 잠시 비움
+			List<Component> names = new ArrayList<>();
+			List<Component> scores = new ArrayList<>();
 
-				for (EntityRenderState e : state.entityRenderStates) {
-					names.add(e.nameTag);
-					scores.add(e.scoreText);
-					e.nameTag = null;
-					e.scoreText = null;
-				}
+			for (EntityRenderState e : state.entityRenderStates) {
+				names.add(e.nameTag);
+				scores.add(e.scoreText);
+				e.nameTag = null;
+				e.scoreText = null;
+			}
 
-				try {
-					accessor.entityMosaic$submitEntities(poseStack, state, storage);
-				} finally {
-					for (int i = 0; i < names.size(); i++) {
-						state.entityRenderStates.get(i).nameTag = names.get(i);
-						state.entityRenderStates.get(i).scoreText = scores.get(i);
-					}
+			try {
+				accessor.entityMosaic$submitEntities(poseStack, state, storage);
+			} finally {
+				for (int i = 0; i < names.size(); i++) {
+					state.entityRenderStates.get(i).nameTag = names.get(i);
+					state.entityRenderStates.get(i).scoreText = scores.get(i);
 				}
-			});
-		}
+			}
+		});
 
 		split(state.blockEntityRenderStates,
 				b -> selected(b)
@@ -184,18 +183,18 @@ public final class MosaicRenderer {
 						: Visibility.HIDDEN,
 				storage -> accessor.entityMosaic$submitBlockEntities(poseStack, state, storage));
 
-		if (Config.clickMode != Config.ClickMode.OFF) {
+		if (Config.clickMode) {
 			submitPicks(mc, levelRenderer, state);
 		}
 
-		if (Config.particles && !state.particlesRenderState.particles.isEmpty()) {
+		if (Config.enabled && Config.particles && !state.particlesRenderState.particles.isEmpty()) {
 			state.particlesRenderState.submit(occludedSubmits, state.cameraRenderState);
 			hasOccluded = true;
 		}
 	}
 
 	/**
-	 * 이미 해제한 대상도 포함합니다. 그래야 앞의 해제된 대상을 뚫고 뒤의 대상이 풀리지 않습니다.
+	 * 모자이크 여부와 상관없이 모두 고를 수 있습니다. 그래야 앞의 대상을 뚫고 뒤의 대상이 눌리지 않습니다.
 	 * 조준점 근처의 대상을 하나씩 따로 등록합니다. 나중에 마스크의 가운데 픽셀을 읽어,
 	 * 히트박스가 아니라 실제로 그려진 모델 위에 조준점이 있는지 확인합니다.
 	 */
@@ -215,43 +214,41 @@ public final class MosaicRenderer {
 		Vec3 end = camera.add(look.scale(16));
 		PoseStack poseStack = new PoseStack();
 
-		if (Config.entities) {
-			List<EntityRenderState> original = new ArrayList<>(state.entityRenderStates);
+		List<EntityRenderState> entities = new ArrayList<>(state.entityRenderStates);
 
-			for (EntityRenderState e : original) {
-				UUID id = ((EntityId) e).entityMosaic$id();
-				AABB box = bounds(mc, e);
+		for (EntityRenderState e : entities) {
+			UUID id = ((EntityId) e).entityMosaic$id();
+			AABB box = bounds(mc, e);
 
-				if (id == null || id.equals(player.getUUID()) || !clickable(e) || picks.size() >= MAX_PICKS
-						|| !player.isWithinEntityInteractionRange(box, 0.0)) {
-					continue;
-				}
+			if (id == null || id.equals(player.getUUID()) || picks.size() >= MAX_PICKS
+					|| !player.isWithinEntityInteractionRange(box, 0.0)) {
+				continue;
+			}
 
-				// 모델은 히트박스 밖으로 나올 수 있어 넉넉하게 후보를 고름
-				Double distance = aimDistance(mc, camera, look, end, box, null);
+			// 모델은 히트박스 밖으로 나올 수 있어 넉넉하게 후보를 고름
+			Double distance = aimDistance(mc, camera, look, end, box, null);
 
-				if (distance == null) {
-					continue;
-				}
+			if (distance == null) {
+				continue;
+			}
 
-				Vec3 name = e.nameTagAttachment;
-				Component nameTag = e.nameTag;
-				Component score = e.scoreText;
-				e.nameTag = null;
-				e.scoreText = null;
+			Vec3 name = e.nameTagAttachment;
+			Component nameTag = e.nameTag;
+			Component score = e.scoreText;
+			e.nameTag = null;
+			e.scoreText = null;
 
-				try {
-					state.entityRenderStates.clear();
-					state.entityRenderStates.add(e);
-					SubmitNodeStorage storage = pickStorage(picks.size());
-					accessor.entityMosaic$submitEntities(poseStack, state, storage);
-					picks.add(new Pick(storage, id, null, distance));
-				} finally {
-					e.nameTag = nameTag;
-					e.scoreText = score;
-					state.entityRenderStates.clear();
-					state.entityRenderStates.addAll(original);
-				}
+			try {
+				state.entityRenderStates.clear();
+				state.entityRenderStates.add(e);
+				SubmitNodeStorage storage = pickStorage(picks.size());
+				accessor.entityMosaic$submitEntities(poseStack, state, storage);
+				picks.add(new Pick(storage, id, null, distance));
+			} finally {
+				e.nameTag = nameTag;
+				e.scoreText = score;
+				state.entityRenderStates.clear();
+				state.entityRenderStates.addAll(entities);
 			}
 		}
 
@@ -260,7 +257,7 @@ public final class MosaicRenderer {
 		for (BlockEntityRenderState b : original) {
 			AABB box = new AABB(b.blockPos);
 
-			if ((!hideMode() && !enabledType(b.blockEntityType)) || picks.size() >= MAX_PICKS || !player.isWithinBlockInteractionRange(b.blockPos, 0.0)) {
+			if (picks.size() >= MAX_PICKS || !player.isWithinBlockInteractionRange(b.blockPos, 0.0)) {
 				continue;
 			}
 
@@ -338,11 +335,6 @@ public final class MosaicRenderer {
 		picks.clear();
 	}
 
-	/** "클릭한 대상만 모자이크" 모드인지 */
-	private static boolean hideMode() {
-		return Config.clickMode == Config.ClickMode.HIDE;
-	}
-
 	private static boolean marked(EntityRenderState e) {
 		return Reveal.isMarked(((EntityId) e).entityMosaic$id());
 	}
@@ -352,23 +344,19 @@ public final class MosaicRenderer {
 		return player != null && player.getUUID().equals(((EntityId) e).entityMosaic$id());
 	}
 
+	/** 설정에 따른 기본 상태를, 클릭 모드에서 누른 대상은 뒤집음 */
 	private static boolean selected(EntityRenderState e) {
-		// 자기 자신은 클릭할 수 없으므로 항상 "내 캐릭터" 설정을 따름
+		// 자기 자신은 클릭할 수 없으므로 항상 설정을 따름
 		if (self(e)) {
-			return Config.self;
+			return Config.enabled && Config.entities && Config.self;
 		}
 
-		return hideMode() ? marked(e) : enabledEntity(e) && !marked(e);
+		return (Config.enabled && Config.entities && enabledEntity(e)) ^ marked(e);
 	}
 
-	/** 이름표는 엔티티 목록과 상관없지만, 클릭으로 푼 대상이나 클릭하지 않은 대상은 빠짐 */
+	/** 이름표는 엔티티 목록과 상관없지만, 클릭으로 뒤집은 대상은 몸을 따라감 */
 	private static boolean nameSelected(EntityRenderState e) {
-		return hideMode() ? marked(e) : !marked(e);
-	}
-
-	/** 우클릭으로 고를 수 있는지. 클릭해서 모자이크할 때는 목록에서 끈 엔티티도 고를 수 있음 */
-	private static boolean clickable(EntityRenderState e) {
-		return hideMode() || enabledEntity(e);
+		return marked(e) ? selected(e) : Config.enabled;
 	}
 
 	private static boolean enabledEntity(EntityRenderState e) {
@@ -377,20 +365,13 @@ public final class MosaicRenderer {
 
 	/** 블록 엔티티는 상자, 표지판, 그 밖의 블록으로 나눠 켜고 끔 */
 	private static boolean selected(BlockEntityRenderState b) {
-		return hideMode() ? Reveal.isMarked(b.blockPos)
-				: enabledType(b.blockEntityType) && !Reveal.isMarked(b.blockPos);
+		return (Config.enabled && enabledType(b.blockEntityType)) ^ Reveal.isMarked(b.blockPos);
 	}
 
-	/** 게임이 조준한 블록이 아직 고르지 않은 표지판인지 (화로처럼 그려지는 모델이 없는 블록은 제외) */
+	/** 게임이 조준한 블록이 표지판인지 (화로처럼 그려지는 모델이 없는 블록은 제외) */
 	static boolean isClickableSign(Level level, BlockPos pos) {
 		BlockEntity block = level.getBlockEntity(pos);
-
-		if (block == null || Reveal.isMarked(pos)) {
-			return false;
-		}
-
-		return BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(block.getType()).getPath().endsWith("sign")
-				&& (hideMode() || Config.signs);
+		return block != null && BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(block.getType()).getPath().endsWith("sign");
 	}
 
 	private static boolean enabledType(BlockEntityType<?> type) {
@@ -581,11 +562,7 @@ public final class MosaicRenderer {
 	public static void renderWorld() {
 		Minecraft mc = Minecraft.getInstance();
 
-		if (Config.clickMode != Config.ClickMode.OFF && !Config.enabled) {
-			Reveal.aim(null);
-		}
-
-		if (!hasClear && !hasOccluded && !hasNames && !(Config.clickMode != Config.ClickMode.OFF && Config.enabled)) {
+		if (!hasClear && !hasOccluded && !hasNames && !Config.clickMode) {
 			return;
 		}
 
@@ -594,7 +571,7 @@ public final class MosaicRenderer {
 		modelView.mul(mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState.viewRotationMatrix);
 
 		try {
-			if (Config.clickMode != Config.ClickMode.OFF && Config.enabled) {
+			if (Config.clickMode) {
 				renderPicks(mc.gameRenderer.mainRenderTarget());
 			}
 

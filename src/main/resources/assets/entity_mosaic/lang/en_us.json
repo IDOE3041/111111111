@@ -20,7 +20,7 @@
   "entity_mosaic.target.signs": "Signs: %s",
   "entity_mosaic.target.other_blocks": "Other blocks: %s",
   "entity_mosaic.target.self": "Myself: %s",
-  "entity_mosaic.click.off": "Click: off",
-  "entity_mosaic.click.reveal": "Click: reveal",
-  "entity_mosaic.click.hide": "Click: mosaic"
+  "entity_mosaic.click.off": "Click mode: off",
+  "entity_mosaic.click.on": "Click mode: on",
+  "key.entity_mosaic.click": "Toggle click mode"
 }

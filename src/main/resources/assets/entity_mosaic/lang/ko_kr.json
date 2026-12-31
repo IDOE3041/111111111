@@ -20,7 +20,7 @@
   "entity_mosaic.target.signs": "표지판: %s",
   "entity_mosaic.target.other_blocks": "기타 블록: %s",
   "entity_mosaic.target.self": "내 캐릭터: %s",
-  "entity_mosaic.click.off": "클릭: 끔",
-  "entity_mosaic.click.reveal": "클릭: 풀기",
-  "entity_mosaic.click.hide": "클릭: 모자이크"
+  "entity_mosaic.click.off": "클릭 모드: 끔",
+  "entity_mosaic.click.on": "클릭 모드: 켬",
+  "key.entity_mosaic.click": "클릭 모드 켜기/끄기"
 }

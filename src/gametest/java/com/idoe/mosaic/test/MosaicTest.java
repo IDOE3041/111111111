@@ -105,8 +105,10 @@ public class MosaicTest implements FabricClientGameTest {
 			context.waitTicks(3);
 			context.takeScreenshot("signs-off");
 			context.runOnClient(_ -> Config.signs = true);
-			context.runOnClient(_ -> Config.clickMode = Config.ClickMode.REVEAL);
-			// 크리퍼 머리 위 허공을 우클릭: 풀리면 안 됨
+			// M 키로 클릭 모드 켜기
+			context.getInput().pressKey(InputConstants.KEY_M);
+			context.waitTicks(3);
+			// 크리퍼 머리 위 허공을 우클릭: 변화 없어야 함
 			world.getServer().runCommand("/tp @a 0 100 2.5 0 -6");
 			context.waitTicks(20);
 			context.getInput().pressKey(options -> options.keyUse);
@@ -119,16 +121,23 @@ public class MosaicTest implements FabricClientGameTest {
 			context.waitTicks(2);
 			context.takeScreenshot("click-swing");
 			context.waitTicks(10);
-			context.takeScreenshot("click-after");
+			context.takeScreenshot("click-unmosaic");
+			// 다시 누르면 다시 모자이크
+			context.getInput().pressKey(options -> options.keyUse);
+			context.waitTicks(10);
+			context.takeScreenshot("click-remosaic");
+			// 누른 채로 있어도 한 번만 뒤집혀야 함
+			context.getInput().holdKey(options -> options.keyUse);
+			context.waitTicks(30);
+			context.takeScreenshot("hold-once");
+			context.getInput().releaseKey(options -> options.keyUse);
 			// N으로 껐다 켜면 초기화
 			context.getInput().pressKey(InputConstants.KEY_N);
 			context.waitTicks(5);
 			context.getInput().pressKey(InputConstants.KEY_N);
 			context.waitTicks(20);
 			context.takeScreenshot("n-reset");
-			// 누른 채로 시선을 돌려 여러 대상 해제: 크리퍼 → 소
-			world.getServer().runCommand("/tp @a 0 100 2.5 0 14");
-			context.waitTicks(20);
+			// 누른 채로 시선을 돌려 여러 대상: 크리퍼 → 소
 			context.getInput().holdKey(options -> options.keyUse);
 			context.waitTicks(10);
 			world.getServer().runCommand("/tp @a 0 100 2.5 34 14");
@@ -138,29 +147,34 @@ public class MosaicTest implements FabricClientGameTest {
 			world.getServer().runCommand("/tp @a 0 100 0 0 10");
 			context.waitTicks(20);
 			context.takeScreenshot("drag-result");
-			context.runOnClient(_ -> Reveal.clear());
-			// 클릭한 대상만 모자이크: 처음에는 엔티티와 블록이 모두 선명
 			context.runOnClient(_ -> {
-				Config.clickMode = Config.ClickMode.HIDE;
 				Reveal.clear();
+				// 목록에서 끈 크리퍼도 누르면 모자이크
+				Config.disabledEntities.add("minecraft:creeper");
 			});
 			world.getServer().runCommand("/tp @a 0 100 2.5 0 14");
 			context.waitTicks(20);
-			context.takeScreenshot("hide-before");
+			context.takeScreenshot("listoff-before");
 			context.getInput().pressKey(options -> options.keyUse);
 			context.waitTicks(10);
-			context.takeScreenshot("hide-creeper");
+			context.takeScreenshot("listoff-after");
+			// N 모자이크를 끈 상태: 누른 것만 모자이크
+			context.runOnClient(_ -> Config.disabledEntities.clear());
+			context.getInput().pressKey(InputConstants.KEY_N);
+			context.waitTicks(20);
+			context.takeScreenshot("noff-before");
+			context.getInput().pressKey(options -> options.keyUse);
+			context.waitTicks(10);
+			context.takeScreenshot("noff-creeper");
 			// 상자
 			world.getServer().runCommand("/tp @a 0 100 2.5 -34 18");
 			context.waitTicks(20);
-			context.takeScreenshot("hide-chest-before");
+			context.takeScreenshot("noff-chest-before");
 			context.getInput().pressKey(options -> options.keyUse);
 			context.waitTicks(10);
-			context.takeScreenshot("hide-chest-after");
-			context.runOnClient(_ -> {
-				Config.clickMode = Config.ClickMode.REVEAL;
-				Reveal.clear();
-			});
+			context.takeScreenshot("noff-chest-after");
+			context.getInput().pressKey(InputConstants.KEY_N);
+			context.waitTicks(5);
 			// 3인칭의 자기 자신
 			world.getServer().runCommand("/tp @a 0 100 0 0 15");
 			context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
@@ -183,11 +197,8 @@ public class MosaicTest implements FabricClientGameTest {
 			context.getInput().pressKey(options -> options.keyUse);
 			context.waitTicks(10);
 			context.takeScreenshot("sign-after");
-			// 끄면 다시 모자이크
-			context.runOnClient(_ -> {
-				Config.clickMode = Config.ClickMode.OFF;
-				Reveal.clear();
-			});
+			// M으로 클릭 모드를 끄면 초기화
+			context.getInput().pressKey(InputConstants.KEY_M);
 			world.getServer().runCommand("/tp @a 0 100 2.5 0 14");
 			context.waitTicks(20);
 			context.takeScreenshot("reveal-reset");

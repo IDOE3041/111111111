@@ -15,17 +15,19 @@ import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
-/** 우클릭으로 고른 대상 목록. 모드에 따라 모자이크를 풀거나, 고른 대상만 모자이크합니다. 내 화면에만 적용되고 저장하지 않습니다. */
+/** 클릭 모드에서 우클릭해 모자이크 여부를 뒤집은 대상 목록. 내 화면에만 적용되고 저장하지 않습니다. */
 public final class Reveal {
 	/** 조준점에 있는 대상. 엔티티 id 또는 블록 위치 */
 	record Target(UUID entity, BlockPos block, double distance, long time) { }
 
 	private static final Set<UUID> entities = new HashSet<>();
 	private static final Set<BlockPos> blocks = new HashSet<>();
+	/** 지금 누르고 있는 동안 이미 뒤집은 대상 (한 번 누를 때 대상마다 한 번만) */
+	private static final Set<Object> held = new HashSet<>();
 	private static ClientLevel level;
 	/** 화면에 그려진 모델을 기준으로 조준점에서 찾은 대상 */
 	private static Target aimed;
-	/** 해제한 클릭을 누르고 있는 동안에는 원래 동작도 막음 */
+	/** 대상을 누른 클릭을 누르고 있는 동안에는 원래 동작도 막음 */
 	private static boolean holding;
 
 	public static void clear() {
@@ -58,11 +60,15 @@ public final class Reveal {
 	}
 
 	public static boolean onUse() {
-		// 누르고 있는 동안에는 게임이 매 틱 호출하므로, 시선을 돌려 닿는 대상을 차례로 해제
+		// 누르고 있는 동안에는 게임이 매 틱 호출하므로, 시선을 돌려 닿는 대상을 차례로 뒤집음
 		Minecraft mc = Minecraft.getInstance();
 
-		if (Config.clickMode == Config.ClickMode.OFF || !Config.enabled || mc.player == null || mc.level == null) {
+		if (!Config.clickMode || mc.player == null || mc.level == null) {
 			return holding;
+		}
+
+		if (!holding) {
+			held.clear();
 		}
 
 		Target target = aimed != null && System.nanoTime() - aimed.time() < 300_000_000L ? aimed : null;
@@ -81,33 +87,50 @@ public final class Reveal {
 			return holding;
 		}
 
-		if (target.entity() != null) {
-			if (!entities.add(target.entity())) {
-				return holding;
-			}
-		} else if (!mark(mc.level, target.block())) {
-			return holding;
+		Object key = target.entity() != null ? target.entity() : target.block();
+		holding = true;
+
+		// 같은 대상은 키를 뗐다가 다시 눌러야 또 뒤집힘
+		if (!held.add(key)) {
+			return true;
 		}
 
-		aimed = null;
-		holding = true;
+		if (target.entity() != null) {
+			flip(entities, target.entity());
+		} else {
+			flip(mc.level, target.block());
+		}
+
 		// 클라이언트에서의 휘두르기는 서버로 전송되지 않음
 		mc.player.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT, false);
 		return true;
 	}
 
-	private static boolean mark(ClientLevel level, BlockPos pos) {
-		if (!blocks.add(pos.immutable())) {
-			return false;
+	private static <T> void flip(Set<T> set, T value) {
+		if (!set.remove(value)) {
+			set.add(value);
 		}
+	}
+
+	private static void flip(ClientLevel level, BlockPos pos) {
+		boolean add = !blocks.contains(pos);
+		set(pos.immutable(), add);
 
 		// 큰 상자는 양쪽을 함께
 		BlockState state = level.getBlockState(pos);
 
 		if (state.getBlock() instanceof ChestBlock && state.getValue(ChestBlock.TYPE) != ChestType.SINGLE) {
-			blocks.add(ChestBlock.getConnectedBlockPos(pos, state).immutable());
+			BlockPos other = ChestBlock.getConnectedBlockPos(pos, state).immutable();
+			set(other, add);
+			held.add(other);
 		}
+	}
 
-		return true;
+	private static void set(BlockPos pos, boolean add) {
+		if (add) {
+			blocks.add(pos);
+		} else {
+			blocks.remove(pos);
+		}
 	}
 }
