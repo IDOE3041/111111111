@@ -105,7 +105,7 @@ public class MosaicTest implements FabricClientGameTest {
 			context.waitTicks(3);
 			context.takeScreenshot("signs-off");
 			context.runOnClient(_ -> Config.signs = true);
-			context.runOnClient(_ -> Config.clickReveal = true);
+			context.runOnClient(_ -> Config.clickMode = Config.ClickMode.REVEAL);
 			// 크리퍼 머리 위 허공을 우클릭: 풀리면 안 됨
 			world.getServer().runCommand("/tp @a 0 100 2.5 0 -6");
 			context.waitTicks(20);
@@ -139,6 +139,28 @@ public class MosaicTest implements FabricClientGameTest {
 			context.waitTicks(20);
 			context.takeScreenshot("drag-result");
 			context.runOnClient(_ -> Reveal.clear());
+			// 클릭한 대상만 모자이크: 처음에는 엔티티와 블록이 모두 선명
+			context.runOnClient(_ -> {
+				Config.clickMode = Config.ClickMode.HIDE;
+				Reveal.clear();
+			});
+			world.getServer().runCommand("/tp @a 0 100 2.5 0 14");
+			context.waitTicks(20);
+			context.takeScreenshot("hide-before");
+			context.getInput().pressKey(options -> options.keyUse);
+			context.waitTicks(10);
+			context.takeScreenshot("hide-creeper");
+			// 상자
+			world.getServer().runCommand("/tp @a 0 100 2.5 -34 18");
+			context.waitTicks(20);
+			context.takeScreenshot("hide-chest-before");
+			context.getInput().pressKey(options -> options.keyUse);
+			context.waitTicks(10);
+			context.takeScreenshot("hide-chest-after");
+			context.runOnClient(_ -> {
+				Config.clickMode = Config.ClickMode.REVEAL;
+				Reveal.clear();
+			});
 			// 3인칭의 자기 자신
 			world.getServer().runCommand("/tp @a 0 100 0 0 15");
 			context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));
@@ -163,7 +185,7 @@ public class MosaicTest implements FabricClientGameTest {
 			context.takeScreenshot("sign-after");
 			// 끄면 다시 모자이크
 			context.runOnClient(_ -> {
-				Config.clickReveal = false;
+				Config.clickMode = Config.ClickMode.OFF;
 				Reveal.clear();
 			});
 			world.getServer().runCommand("/tp @a 0 100 2.5 0 14");

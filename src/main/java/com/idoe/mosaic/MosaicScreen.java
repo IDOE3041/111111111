@@ -1,5 +1,6 @@
 package com.idoe.mosaic;
 
+import java.util.Locale;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -50,12 +51,9 @@ public class MosaicScreen extends Screen {
 		addToggle(right, y + 138, "other_blocks", () -> Config.otherBlocks, value -> Config.otherBlocks = value);
 
 		addRenderableWidget(Button.builder(revealText(), button -> {
-			Config.clickReveal = !Config.clickReveal;
-
-			if (!Config.clickReveal) {
-				Reveal.clear();
-			}
-
+			// 끔 → 풀기 → 모자이크하기 순서로 바뀌며, 바꿀 때마다 고른 대상은 초기화
+			Config.clickMode = Config.ClickMode.values()[(Config.clickMode.ordinal() + 1) % Config.ClickMode.values().length];
+			Reveal.clear();
 			button.setMessage(revealText());
 		}).bounds(x, y + 162, WIDTH / 2 - 2, 20).build());
 		addToggle(right, y + 162, "self", () -> Config.self, value -> Config.self = value);
@@ -80,7 +78,7 @@ public class MosaicScreen extends Screen {
 	}
 
 	private static Component revealText() {
-		return Component.translatable("entity_mosaic.reveal", CommonComponents.optionStatus(Config.clickReveal));
+		return Component.translatable("entity_mosaic.click." + Config.clickMode.name().toLowerCase(Locale.ROOT));
 	}
 
 	private static Component enabledText() {

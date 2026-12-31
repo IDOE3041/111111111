@@ -5,6 +5,7 @@ import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Locale;
 import java.util.Properties;
 import java.util.Set;
 import java.util.TreeSet;
@@ -24,8 +25,10 @@ public final class Config {
 	/** 3인칭(F5)에서 보이는 자기 자신 */
 	public static boolean self = true;
 	public static boolean black = false;
-	/** 우클릭으로 모자이크 풀기 */
-	public static boolean clickReveal = false;
+	/** 우클릭 동작: 끔, 모자이크 풀기, 클릭한 대상만 모자이크하기 */
+	public enum ClickMode { OFF, REVEAL, HIDE }
+
+	public static ClickMode clickMode = ClickMode.OFF;
 	public static int size = 12;
 	/** 모자이크하지 않을 엔티티 id. 새로 생기는 엔티티는 자동으로 켜짐 */
 	public static final Set<String> disabledEntities = new TreeSet<>();
@@ -65,7 +68,15 @@ public final class Config {
 			}
 		}
 
-		clickReveal = Boolean.parseBoolean(p.getProperty("clickReveal", "false"));
+		// 예전 설정의 clickReveal=true는 풀기 모드로 이어받음
+		String mode = p.getProperty("clickMode",
+				Boolean.parseBoolean(p.getProperty("clickReveal")) ? "REVEAL" : "OFF");
+
+		try {
+			clickMode = ClickMode.valueOf(mode.trim().toUpperCase(Locale.ROOT));
+		} catch (IllegalArgumentException e) {
+			clickMode = ClickMode.OFF;
+		}
 
 		self = Boolean.parseBoolean(p.getProperty("self", "true"));
 
@@ -90,7 +101,7 @@ public final class Config {
 		p.setProperty("nameTags", Boolean.toString(nameTags));
 		p.setProperty("black", Boolean.toString(black));
 		p.setProperty("disabledEntities", String.join(",", disabledEntities));
-		p.setProperty("clickReveal", Boolean.toString(clickReveal));
+		p.setProperty("clickMode", clickMode.name());
 		p.setProperty("self", Boolean.toString(self));
 		p.setProperty("size", Integer.toString(size));
 

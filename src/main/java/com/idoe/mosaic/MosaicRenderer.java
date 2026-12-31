@@ -184,7 +184,7 @@ public final class MosaicRenderer {
 						: Visibility.HIDDEN,
 				storage -> accessor.entityMosaic$submitBlockEntities(poseStack, state, storage));
 
-		if (Config.clickReveal) {
+		if (Config.clickMode != Config.ClickMode.OFF) {
 			submitPicks(mc, levelRenderer, state);
 		}
 
@@ -222,7 +222,7 @@ public final class MosaicRenderer {
 				UUID id = ((EntityId) e).entityMosaic$id();
 				AABB box = bounds(mc, e);
 
-				if (id == null || id.equals(player.getUUID()) || !enabledEntity(e) || picks.size() >= MAX_PICKS
+				if (id == null || id.equals(player.getUUID()) || !clickable(e) || picks.size() >= MAX_PICKS
 						|| !player.isWithinEntityInteractionRange(box, 0.0)) {
 					continue;
 				}
@@ -260,7 +260,7 @@ public final class MosaicRenderer {
 		for (BlockEntityRenderState b : original) {
 			AABB box = new AABB(b.blockPos);
 
-			if (!enabledType(b.blockEntityType) || picks.size() >= MAX_PICKS || !player.isWithinBlockInteractionRange(b.blockPos, 0.0)) {
+			if ((!hideMode() && !enabledType(b.blockEntityType)) || picks.size() >= MAX_PICKS || !player.isWithinBlockInteractionRange(b.blockPos, 0.0)) {
 				continue;
 			}
 
@@ -338,31 +338,59 @@ public final class MosaicRenderer {
 		picks.clear();
 	}
 
-	private static boolean selected(EntityRenderState e) {
-		return enabledEntity(e) && !Reveal.isRevealed(((EntityId) e).entityMosaic$id());
+	/** "클릭한 대상만 모자이크" 모드인지 */
+	private static boolean hideMode() {
+		return Config.clickMode == Config.ClickMode.HIDE;
 	}
 
-	/** 설정상 모자이크 대상인지 (우클릭 해제는 보지 않음) */
-	private static boolean enabledEntity(EntityRenderState e) {
-		LocalPlayer player = Minecraft.getInstance().player;
+	private static boolean marked(EntityRenderState e) {
+		return Reveal.isMarked(((EntityId) e).entityMosaic$id());
+	}
 
-		// 자기 자신은 엔티티 목록의 "플레이어"와 상관없이 따로 정함
-		if (player != null && player.getUUID().equals(((EntityId) e).entityMosaic$id())) {
+	private static boolean self(EntityRenderState e) {
+		LocalPlayer player = Minecraft.getInstance().player;
+		return player != null && player.getUUID().equals(((EntityId) e).entityMosaic$id());
+	}
+
+	private static boolean selected(EntityRenderState e) {
+		// 자기 자신은 클릭할 수 없으므로 항상 "내 캐릭터" 설정을 따름
+		if (self(e)) {
 			return Config.self;
 		}
 
+		return hideMode() ? marked(e) : enabledEntity(e) && !marked(e);
+	}
+
+	/** 이름표는 엔티티 목록과 상관없지만, 클릭으로 푼 대상이나 클릭하지 않은 대상은 빠짐 */
+	private static boolean nameSelected(EntityRenderState e) {
+		return hideMode() ? marked(e) : !marked(e);
+	}
+
+	/** 우클릭으로 고를 수 있는지. 클릭해서 모자이크할 때는 목록에서 끈 엔티티도 고를 수 있음 */
+	private static boolean clickable(EntityRenderState e) {
+		return hideMode() || enabledEntity(e);
+	}
+
+	private static boolean enabledEntity(EntityRenderState e) {
 		return !Config.disabledEntities.contains(BuiltInRegistries.ENTITY_TYPE.getKey(e.entityType).toString());
 	}
 
 	/** 블록 엔티티는 상자, 표지판, 그 밖의 블록으로 나눠 켜고 끔 */
 	private static boolean selected(BlockEntityRenderState b) {
-		return !Reveal.isRevealed(b.blockPos) && enabledType(b.blockEntityType);
+		return hideMode() ? Reveal.isMarked(b.blockPos)
+				: enabledType(b.blockEntityType) && !Reveal.isMarked(b.blockPos);
 	}
 
-	/** 게임이 조준한 블록이 지금 모자이크 중인 블록 엔티티인지 */
-	static boolean isMosaicBlock(Level level, BlockPos pos) {
+	/** 게임이 조준한 블록이 아직 고르지 않은 표지판인지 (화로처럼 그려지는 모델이 없는 블록은 제외) */
+	static boolean isClickableSign(Level level, BlockPos pos) {
 		BlockEntity block = level.getBlockEntity(pos);
-		return block != null && enabledType(block.getType()) && !Reveal.isRevealed(pos);
+
+		if (block == null || Reveal.isMarked(pos)) {
+			return false;
+		}
+
+		return BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(block.getType()).getPath().endsWith("sign")
+				&& (hideMode() || Config.signs);
 	}
 
 	private static boolean enabledType(BlockEntityType<?> type) {
@@ -386,7 +414,7 @@ public final class MosaicRenderer {
 
 		for (EntityRenderState e : state.entityRenderStates) {
 			if ((e.nameTag == null && e.scoreText == null) || e.nameTagAttachment == null
-					|| Reveal.isRevealed(((EntityId) e).entityMosaic$id())) {
+					|| !nameSelected(e)) {
 				continue;
 			}
 
@@ -553,11 +581,11 @@ public final class MosaicRenderer {
 	public static void renderWorld() {
 		Minecraft mc = Minecraft.getInstance();
 
-		if (Config.clickReveal && !Config.enabled) {
+		if (Config.clickMode != Config.ClickMode.OFF && !Config.enabled) {
 			Reveal.aim(null);
 		}
 
-		if (!hasClear && !hasOccluded && !hasNames && !(Config.clickReveal && Config.enabled)) {
+		if (!hasClear && !hasOccluded && !hasNames && !(Config.clickMode != Config.ClickMode.OFF && Config.enabled)) {
 			return;
 		}
 
@@ -566,7 +594,7 @@ public final class MosaicRenderer {
 		modelView.mul(mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState.viewRotationMatrix);
 
 		try {
-			if (Config.clickReveal && Config.enabled) {
+			if (Config.clickMode != Config.ClickMode.OFF && Config.enabled) {
 				renderPicks(mc.gameRenderer.mainRenderTarget());
 			}
 
