@@ -93,7 +93,7 @@ public final class MosaicRenderer {
 
 	private record Pick(SubmitNodeStorage storage, UUID entity, BlockPos block, double distance) { }
 
-	private static final int MAX_PICKS = 8;
+	private static final int MAX_PICKS = 16;
 	private static final List<SubmitNodeStorage> pickStorages = new ArrayList<>();
 	private static final List<Pick> picks = new ArrayList<>();
 
@@ -195,6 +195,7 @@ public final class MosaicRenderer {
 	}
 
 	/**
+	 * 이미 해제한 대상도 포함합니다. 그래야 앞의 해제된 대상을 뚫고 뒤의 대상이 풀리지 않습니다.
 	 * 조준점 근처의 대상을 하나씩 따로 등록합니다. 나중에 마스크의 가운데 픽셀을 읽어,
 	 * 히트박스가 아니라 실제로 그려진 모델 위에 조준점이 있는지 확인합니다.
 	 */
@@ -221,7 +222,7 @@ public final class MosaicRenderer {
 				UUID id = ((EntityId) e).entityMosaic$id();
 				AABB box = bounds(mc, e);
 
-				if (id == null || id.equals(player.getUUID()) || !selected(e) || picks.size() >= MAX_PICKS
+				if (id == null || id.equals(player.getUUID()) || !enabledEntity(e) || picks.size() >= MAX_PICKS
 						|| !player.isWithinEntityInteractionRange(box, 0.0)) {
 					continue;
 				}
@@ -259,7 +260,7 @@ public final class MosaicRenderer {
 		for (BlockEntityRenderState b : original) {
 			AABB box = new AABB(b.blockPos);
 
-			if (!selected(b) || picks.size() >= MAX_PICKS || !player.isWithinBlockInteractionRange(b.blockPos, 0.0)) {
+			if (!enabledType(b.blockEntityType) || picks.size() >= MAX_PICKS || !player.isWithinBlockInteractionRange(b.blockPos, 0.0)) {
 				continue;
 			}
 
@@ -338,6 +339,11 @@ public final class MosaicRenderer {
 	}
 
 	private static boolean selected(EntityRenderState e) {
+		return enabledEntity(e) && !Reveal.isRevealed(((EntityId) e).entityMosaic$id());
+	}
+
+	/** 설정상 모자이크 대상인지 (우클릭 해제는 보지 않음) */
+	private static boolean enabledEntity(EntityRenderState e) {
 		LocalPlayer player = Minecraft.getInstance().player;
 
 		// 자기 자신은 엔티티 목록의 "플레이어"와 상관없이 따로 정함
@@ -345,8 +351,7 @@ public final class MosaicRenderer {
 			return Config.self;
 		}
 
-		return !Config.disabledEntities.contains(BuiltInRegistries.ENTITY_TYPE.getKey(e.entityType).toString())
-				&& !Reveal.isRevealed(((EntityId) e).entityMosaic$id());
+		return !Config.disabledEntities.contains(BuiltInRegistries.ENTITY_TYPE.getKey(e.entityType).toString());
 	}
 
 	/** 블록 엔티티는 상자, 표지판, 그 밖의 블록으로 나눠 켜고 끔 */

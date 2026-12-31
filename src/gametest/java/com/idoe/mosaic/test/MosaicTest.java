@@ -126,6 +126,19 @@ public class MosaicTest implements FabricClientGameTest {
 			context.getInput().pressKey(InputConstants.KEY_N);
 			context.waitTicks(20);
 			context.takeScreenshot("n-reset");
+			// 누른 채로 시선을 돌려 여러 대상 해제: 크리퍼 → 소
+			world.getServer().runCommand("/tp @a 0 100 2.5 0 14");
+			context.waitTicks(20);
+			context.getInput().holdKey(options -> options.keyUse);
+			context.waitTicks(10);
+			world.getServer().runCommand("/tp @a 0 100 2.5 34 14");
+			context.waitTicks(15);
+			context.takeScreenshot("drag-cow");
+			context.getInput().releaseKey(options -> options.keyUse);
+			world.getServer().runCommand("/tp @a 0 100 0 0 10");
+			context.waitTicks(20);
+			context.takeScreenshot("drag-result");
+			context.runOnClient(_ -> Reveal.clear());
 			// 3인칭의 자기 자신
 			world.getServer().runCommand("/tp @a 0 100 0 0 15");
 			context.runOnClient(client -> client.options.setCameraType(CameraType.THIRD_PERSON_BACK));

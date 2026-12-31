@@ -58,14 +58,11 @@ public final class Reveal {
 	}
 
 	public static boolean onUse() {
-		if (holding) {
-			return true;
-		}
-
+		// 누르고 있는 동안에는 게임이 매 틱 호출하므로, 시선을 돌려 닿는 대상을 차례로 해제
 		Minecraft mc = Minecraft.getInstance();
 
 		if (!Config.clickReveal || !Config.enabled || mc.player == null || mc.level == null) {
-			return false;
+			return holding;
 		}
 
 		Target target = aimed != null && System.nanoTime() - aimed.time() < 300_000_000L ? aimed : null;
@@ -81,15 +78,15 @@ public final class Reveal {
 		}
 
 		if (target == null) {
-			return false;
+			return holding;
 		}
 
 		if (target.entity() != null) {
 			if (!entities.add(target.entity())) {
-				return false;
+				return holding;
 			}
 		} else if (!reveal(mc.level, target.block())) {
-			return false;
+			return holding;
 		}
 
 		aimed = null;
