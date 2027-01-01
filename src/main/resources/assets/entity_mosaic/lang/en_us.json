@@ -23,5 +23,5 @@
   "entity_mosaic.click.off": "Click mode: off",
   "entity_mosaic.click.on": "Click mode: on",
   "key.entity_mosaic.click": "Toggle click mode",
-  "entity_mosaic.target.sleeping_only": "Sleeping players: %s"
+  "entity_mosaic.target.sleeping_only": "Sleepers: %s"
 }

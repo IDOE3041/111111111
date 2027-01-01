@@ -358,7 +358,7 @@ public final class MosaicRenderer {
 		return (Config.enabled && Config.entities && enabledEntity(e) && sleepAllowed(e)) ^ marked(e);
 	}
 
-	/** "자는 플레이어만"이 켜져 있으면 플레이어와 마네킹은 자는 자세만. 다른 엔티티에는 적용하지 않음 */
+	/** "자는 플레이어"이 켜져 있으면 플레이어와 마네킹은 자는 자세만. 다른 엔티티에는 적용하지 않음 */
 	private static boolean sleepAllowed(EntityRenderState e) {
 		return !Config.sleepingOnly || !(e instanceof AvatarRenderState avatar) || avatar.hasPose(Pose.SLEEPING);
 	}
