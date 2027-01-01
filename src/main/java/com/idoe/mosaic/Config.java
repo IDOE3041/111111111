@@ -23,7 +23,7 @@ public final class Config {
 	public static boolean nameTags = true;
 	/** 3인칭(F5)에서 보이는 자기 자신 */
 	public static boolean self = true;
-	/** 엔티티는 자고 있을 때만 모자이크 */
+	/** 플레이어와 마네킹은 자는 자세일 때만 모자이크 */
 	public static boolean sleepingOnly = false;
 	public static boolean black = false;
 	/** 클릭 모드: 켜져 있으면 우클릭한 대상의 모자이크 여부를 뒤집음 */

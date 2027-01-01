@@ -43,13 +43,10 @@ import net.minecraft.client.renderer.SubmitNodeCollection;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Pose;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ambient.Bat;
-import net.minecraft.world.entity.animal.feline.Cat;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
@@ -361,22 +358,9 @@ public final class MosaicRenderer {
 		return (Config.enabled && Config.entities && enabledEntity(e) && sleepAllowed(e)) ^ marked(e);
 	}
 
-	/** "자는 대상만"이 켜져 있으면 자고 있는 엔티티만 */
+	/** "자는 플레이어만"이 켜져 있으면 플레이어와 마네킹은 자는 자세만. 다른 엔티티에는 적용하지 않음 */
 	private static boolean sleepAllowed(EntityRenderState e) {
-		if (!Config.sleepingOnly) {
-			return true;
-		}
-
-		UUID id = ((EntityId) e).entityMosaic$id();
-		ClientLevel level = Minecraft.getInstance().level;
-		Entity entity = id == null || level == null ? null : level.getEntity(id);
-
-		if (entity instanceof LivingEntity living && (living.isSleeping() || living.getPose() == Pose.SLEEPING)) {
-			return true;
-		}
-
-		// 고양이와 박쥐는 자는 자세를 따로 표시함
-		return entity instanceof Cat cat && cat.isLying() || entity instanceof Bat bat && bat.isResting();
+		return !Config.sleepingOnly || !(e instanceof AvatarRenderState avatar) || avatar.hasPose(Pose.SLEEPING);
 	}
 
 	/** 이름표는 엔티티 목록과 상관없지만, 클릭으로 뒤집은 대상은 몸을 따라감 */

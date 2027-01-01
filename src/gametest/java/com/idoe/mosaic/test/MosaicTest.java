@@ -202,7 +202,7 @@ public class MosaicTest implements FabricClientGameTest {
 			world.getServer().runCommand("/tp @a 0 100 2.5 0 14");
 			context.waitTicks(20);
 			context.takeScreenshot("reveal-reset");
-			// 자는 대상만: 깨어 있는 마네킹과 소는 선명, 누운 마네킹과 자는 여우는 모자이크
+			// 자는 플레이어만: 깨어 있는 마네킹은 선명, 누운 마네킹은 모자이크, 소와 여우는 그대로 모자이크
 			world.getServer().runCommand("/summon minecraft:mannequin -1.5 100 -6 {pose:\"sleeping\"}");
 			world.getServer().runCommand("/summon minecraft:mannequin 1.5 100 -5");
 			world.getServer().runCommand("/summon minecraft:fox 0 100 -4 {NoAI:1b,Sleeping:1b}");
