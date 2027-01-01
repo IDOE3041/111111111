@@ -15,10 +15,10 @@ import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
-/** 클릭 모드에서 우클릭해 모자이크 여부를 뒤집은 대상 목록. 내 화면에만 적용되고 저장하지 않습니다. */
+/** 우클릭 해제나 클릭 모드에서 모자이크 여부를 뒤집은 대상 목록. 내 화면에만 적용되고 저장하지 않습니다. */
 public final class Reveal {
 	/** 조준점에 있는 대상. 엔티티 id 또는 블록 위치 */
-	record Target(UUID entity, BlockPos block, double distance, long time) { }
+	record Target(UUID entity, BlockPos block, boolean mosaiced, double distance, long time) { }
 
 	private static final Set<UUID> entities = new HashSet<>();
 	private static final Set<BlockPos> blocks = new HashSet<>();
@@ -63,7 +63,7 @@ public final class Reveal {
 		// 누르고 있는 동안에는 게임이 매 틱 호출하므로, 시선을 돌려 닿는 대상을 차례로 뒤집음
 		Minecraft mc = Minecraft.getInstance();
 
-		if (!Config.clickMode || mc.player == null || mc.level == null) {
+		if (!MosaicRenderer.picking() || mc.player == null || mc.level == null) {
 			return holding;
 		}
 
@@ -79,7 +79,8 @@ public final class Reveal {
 			double distance = hit.getLocation().distanceTo(mc.player.getEyePosition());
 
 			if (target == null || distance < target.distance()) {
-				target = new Target(null, hit.getBlockPos(), distance, 0);
+				target = new Target(null, hit.getBlockPos(),
+						MosaicRenderer.isSignMosaiced(hit.getBlockPos()), distance, 0);
 			}
 		}
 
@@ -88,6 +89,13 @@ public final class Reveal {
 		}
 
 		Object key = target.entity() != null ? target.entity() : target.block();
+		// 우클릭 해제만 켜져 있으면 모자이크된 대상을 풀기만 하고, 나머지는 원래 동작
+		boolean flipped = target.entity() != null ? entities.contains(target.entity()) : blocks.contains(target.block());
+
+		if (!Config.clickMode && !held.contains(key) && (!target.mosaiced() || flipped)) {
+			return holding;
+		}
+
 		holding = true;
 
 		// 같은 대상은 키를 뗐다가 다시 눌러야 또 뒤집힘

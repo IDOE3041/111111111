@@ -95,7 +95,7 @@ public final class MosaicRenderer {
 	private static boolean hasClear;
 	private static boolean hasOccluded;
 
-	private record Pick(SubmitNodeStorage storage, UUID entity, BlockPos block, double distance) { }
+	private record Pick(SubmitNodeStorage storage, UUID entity, BlockPos block, boolean mosaiced, double distance) { }
 
 	private static final int MAX_PICKS = 16;
 	private static final List<SubmitNodeStorage> pickStorages = new ArrayList<>();
@@ -187,7 +187,7 @@ public final class MosaicRenderer {
 						: Visibility.HIDDEN,
 				storage -> accessor.entityMosaic$submitBlockEntities(poseStack, state, storage));
 
-		if (Config.clickMode) {
+		if (picking()) {
 			submitPicks(mc, levelRenderer, state);
 		}
 
@@ -247,7 +247,7 @@ public final class MosaicRenderer {
 				state.entityRenderStates.add(e);
 				SubmitNodeStorage storage = pickStorage(picks.size());
 				accessor.entityMosaic$submitEntities(poseStack, state, storage);
-				picks.add(new Pick(storage, id, null, distance));
+				picks.add(new Pick(storage, id, null, selected(e), distance));
 			} finally {
 				e.nameTag = nameTag;
 				e.scoreText = score;
@@ -276,7 +276,7 @@ public final class MosaicRenderer {
 				state.blockEntityRenderStates.add(b);
 				SubmitNodeStorage storage = pickStorage(picks.size());
 				accessor.entityMosaic$submitBlockEntities(poseStack, state, storage);
-				picks.add(new Pick(storage, null, b.blockPos.immutable(), distance));
+				picks.add(new Pick(storage, null, b.blockPos.immutable(), selected(b), distance));
 			} finally {
 				state.blockEntityRenderStates.clear();
 				state.blockEntityRenderStates.addAll(original);
@@ -324,7 +324,7 @@ public final class MosaicRenderer {
 					boolean drawn = (view.data().get(3) & 0xFF) > 12;
 
 					if (drawn && (best[0] == null || pick.distance() < best[0].distance())) {
-						best[0] = new Reveal.Target(pick.entity(), pick.block(), pick.distance(), System.nanoTime());
+						best[0] = new Reveal.Target(pick.entity(), pick.block(), pick.mosaiced(), pick.distance(), System.nanoTime());
 					}
 				} finally {
 					buffer.close();
@@ -375,6 +375,15 @@ public final class MosaicRenderer {
 	/** 블록 엔티티는 상자, 표지판, 그 밖의 블록으로 나눠 켜고 끔 */
 	private static boolean selected(BlockEntityRenderState b) {
 		return (Config.enabled && enabledType(b.blockEntityType)) ^ Reveal.isMarked(b.blockPos);
+	}
+
+	/** 우클릭으로 대상을 고를 수 있는 상태인지 */
+	static boolean picking() {
+		return Config.clickMode || Config.reveal && Config.enabled;
+	}
+
+	static boolean isSignMosaiced(BlockPos pos) {
+		return (Config.enabled && Config.signs) ^ Reveal.isMarked(pos);
 	}
 
 	/** 게임이 조준한 블록이 표지판인지 (화로처럼 그려지는 모델이 없는 블록은 제외) */
@@ -587,7 +596,7 @@ public final class MosaicRenderer {
 	public static void renderWorld() {
 		Minecraft mc = Minecraft.getInstance();
 
-		if (!hasClear && !hasOccluded && !hasNames && !Config.clickMode) {
+		if (!hasClear && !hasOccluded && !hasNames && !picking()) {
 			return;
 		}
 
@@ -596,7 +605,7 @@ public final class MosaicRenderer {
 		modelView.mul(mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState.viewRotationMatrix);
 
 		try {
-			if (Config.clickMode) {
+			if (picking()) {
 				renderPicks(mc.gameRenderer.mainRenderTarget());
 			}
 

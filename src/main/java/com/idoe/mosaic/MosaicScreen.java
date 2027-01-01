@@ -28,39 +28,46 @@ public class MosaicScreen extends Screen {
 
 		addRenderableWidget(new StringWidget(x, y, WIDTH, 12, title, font));
 
+		int right = x + WIDTH / 2 + 2;
+		int half = WIDTH / 2 - 2;
+
 		addRenderableWidget(Button.builder(enabledText(), button -> {
 			Config.enabled = !Config.enabled;
 			Reveal.clear();
 			button.setMessage(enabledText());
-		}).bounds(x, y + 18, WIDTH, 20).build());
-
-		addRenderableWidget(new SizeSlider(x, y + 42));
+		}).bounds(x, y + 18, half, 20).build());
 
 		addRenderableWidget(Button.builder(styleText(), button -> {
 			Config.black = !Config.black;
 			button.setMessage(styleText());
-		}).bounds(x, y + 66, WIDTH, 20).build());
+		}).bounds(right, y + 18, half, 20).build());
 
-		int right = x + WIDTH / 2 + 2;
-		addToggle(x, y + 90, "hand", () -> Config.hand, value -> Config.hand = value);
-		addToggle(right, y + 90, "particles", () -> Config.particles, value -> Config.particles = value);
-		addToggle(x, y + 114, "name_tags", () -> Config.nameTags, value -> Config.nameTags = value);
-		addToggle(right, y + 114, "chests", () -> Config.chests, value -> Config.chests = value);
-		addToggle(x, y + 138, "signs", () -> Config.signs, value -> Config.signs = value);
-		addToggle(right, y + 138, "other_blocks", () -> Config.otherBlocks, value -> Config.otherBlocks = value);
+		addRenderableWidget(new SizeSlider(x, y + 42));
 
+		addToggle(x, y + 66, "hand", () -> Config.hand, value -> Config.hand = value);
+		addToggle(right, y + 66, "particles", () -> Config.particles, value -> Config.particles = value);
+		addToggle(x, y + 90, "name_tags", () -> Config.nameTags, value -> Config.nameTags = value);
+		addToggle(right, y + 90, "chests", () -> Config.chests, value -> Config.chests = value);
+		addToggle(x, y + 114, "signs", () -> Config.signs, value -> Config.signs = value);
+		addToggle(right, y + 114, "other_blocks", () -> Config.otherBlocks, value -> Config.otherBlocks = value);
+
+		// 우클릭 해제와 클릭 모드는 따로이며, 바꿀 때마다 클릭으로 고른 대상은 초기화
+		addToggle(x, y + 138, "reveal", () -> Config.reveal, value -> {
+			Config.reveal = value;
+			Reveal.clear();
+		});
 		addRenderableWidget(Button.builder(clickText(), button -> {
-			// 바꿀 때마다 클릭으로 고른 대상은 초기화
 			Config.clickMode = !Config.clickMode;
 			Reveal.clear();
 			button.setMessage(clickText());
-		}).bounds(x, y + 162, WIDTH / 2 - 2, 20).build());
-		addToggle(right, y + 162, "self", () -> Config.self, value -> Config.self = value);
+		}).bounds(right, y + 138, half, 20).build());
 
-		addToggle(x, y + 186, "sleeping_only", () -> Config.sleepingOnly, value -> Config.sleepingOnly = value);
+		addToggle(x, y + 162, "self", () -> Config.self, value -> Config.self = value);
+		addToggle(right, y + 162, "sleeping_only", () -> Config.sleepingOnly, value -> Config.sleepingOnly = value);
+
 		addRenderableWidget(Button.builder(Component.translatable("entity_mosaic.entities.open"),
 				_ -> minecraft.gui.setScreen(new EntityScreen(this)))
-				.bounds(right, y + 186, WIDTH / 2 - 2, 20).build());
+				.bounds(x, y + 186, WIDTH, 20).build());
 
 		addRenderableWidget(Button.builder(Component.translatable("gui.done"), _ -> onClose())
 				.bounds(x, y + 210, WIDTH, 20).build());

@@ -26,6 +26,8 @@ public final class Config {
 	/** 플레이어와 마네킹은 자는 자세일 때만 모자이크 */
 	public static boolean sleepingOnly = false;
 	public static boolean black = false;
+	/** 우클릭 해제: 모자이크된 대상을 우클릭하면 풀기만 함 */
+	public static boolean reveal = false;
 	/** 클릭 모드: 켜져 있으면 우클릭한 대상의 모자이크 여부를 뒤집음 */
 	public static boolean clickMode = false;
 	public static int size = 12;
@@ -68,6 +70,7 @@ public final class Config {
 			}
 		}
 
+		reveal = Boolean.parseBoolean(p.getProperty("reveal", "false"));
 		clickMode = Boolean.parseBoolean(p.getProperty("clickMode", "false"));
 
 		self = Boolean.parseBoolean(p.getProperty("self", "true"));
@@ -94,6 +97,7 @@ public final class Config {
 		p.setProperty("sleepingOnly", Boolean.toString(sleepingOnly));
 		p.setProperty("black", Boolean.toString(black));
 		p.setProperty("disabledEntities", String.join(",", disabledEntities));
+		p.setProperty("reveal", Boolean.toString(reveal));
 		p.setProperty("clickMode", Boolean.toString(clickMode));
 		p.setProperty("self", Boolean.toString(self));
 		p.setProperty("size", Integer.toString(size));

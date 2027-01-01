@@ -235,6 +235,28 @@ public class MosaicTest implements FabricClientGameTest {
 				client.gui.setScreen(null);
 			});
 			world.getServer().runCommand("/time set noon");
+			// 우클릭 해제(클릭 모드와 별개): 풀기만 하고, 다시 눌러도 모자이크되지 않음
+			context.runOnClient(_ -> {
+				Config.reveal = true;
+				Reveal.clear();
+			});
+			world.getServer().runCommand("/tp @a 0 100 2.5 0 14");
+			context.waitTicks(40);
+			context.takeScreenshot("reveal-before");
+			context.getInput().pressKey(options -> options.keyUse);
+			context.waitTicks(10);
+			context.takeScreenshot("reveal-after");
+			context.getInput().pressKey(options -> options.keyUse);
+			context.waitTicks(10);
+			context.takeScreenshot("reveal-again");
+			context.runOnClient(client -> client.gui.setScreen(new MosaicScreen()));
+			context.waitTicks(3);
+			context.takeScreenshot("reveal-menu");
+			context.runOnClient(client -> {
+				client.gui.setScreen(null);
+				Config.reveal = false;
+				Reveal.clear();
+			});
 			world.getServer().runCommand("/tp @a 0 100 0 0 10");
 			context.waitTicks(20);
 			context.runOnClient(_ -> Config.enabled = false);
